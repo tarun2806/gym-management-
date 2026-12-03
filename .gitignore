@@ -54,3 +54,5 @@ backups/
 *.pem
 *.key
 *-key.json
+.env.*
+!.env.example
