@@ -49,3 +49,8 @@ frontend/test-results/
 # Local database dumps
 backups/
 *.sql.gz
+
+# Private keys / credentials
+*.pem
+*.key
+*-key.json

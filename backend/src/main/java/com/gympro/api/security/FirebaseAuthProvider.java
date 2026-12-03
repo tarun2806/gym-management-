@@ -9,8 +9,11 @@ import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.util.List;
 
@@ -38,6 +41,11 @@ public class FirebaseAuthProvider {
     private String serviceAccountJson;
 
     private FirebaseAuth firebaseAuth;
+    private final Environment environment;
+
+    public FirebaseAuthProvider(Environment environment) {
+        this.environment = environment;
+    }
 
     @PostConstruct
     void init() {
@@ -58,7 +66,12 @@ public class FirebaseAuthProvider {
             firebaseAuth = FirebaseAuth.getInstance();
             log.info("FirebaseAuthProvider initialized (projectId={})", projectId);
         } catch (Exception e) {
-            log.warn("Firebase Admin SDK not initialized — token verification disabled: {}", e.getMessage());
+            String msg = "Firebase Admin SDK not initialized — token verification disabled: " + e.getMessage();
+            if (environment.acceptsProfiles(Profiles.of("production"))) {
+                // Fail closed in production: auth must never run silently disabled.
+                throw new IllegalStateException(msg, e);
+            }
+            log.warn("{}", msg);
             firebaseAuth = null;
         }
     }
@@ -71,11 +84,17 @@ public class FirebaseAuthProvider {
      */
     private GoogleCredentials resolveCredentials() throws Exception {
         if (serviceAccountJson != null && !serviceAccountJson.isBlank()) {
+            // fromStream validates the JSON structure and required fields.
             return GoogleCredentials.fromStream(
                     new java.io.ByteArrayInputStream(serviceAccountJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         }
         if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
-            return GoogleCredentials.fromStream(new FileInputStream(serviceAccountPath));
+            File f = new File(serviceAccountPath);
+            if (!f.isFile() || !f.canRead()) {
+                throw new IllegalStateException(
+                        "FIREBASE_SERVICE_ACCOUNT_PATH does not point to a readable file: " + serviceAccountPath);
+            }
+            return GoogleCredentials.fromStream(new FileInputStream(f));
         }
         return null;
     }
