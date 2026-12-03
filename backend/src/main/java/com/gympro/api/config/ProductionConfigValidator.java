@@ -25,17 +25,20 @@ public class ProductionConfigValidator implements ApplicationRunner {
     private final Environment env;
     private final String firebaseProjectId;
     private final String firebaseSaPath;
+    private final String firebaseSaJson;
     private final String corsOrigins;
     private final String dbUrl;
 
     public ProductionConfigValidator(Environment env,
                                      @Value("${firebase.project-id:}") String firebaseProjectId,
                                      @Value("${firebase.service-account-path:}") String firebaseSaPath,
+                                     @Value("${firebase.service-account-json:}") String firebaseSaJson,
                                      @Value("${app.cors.allowed-origins:}") String corsOrigins,
                                      @Value("${spring.datasource.url:}") String dbUrl) {
         this.env = env;
         this.firebaseProjectId = firebaseProjectId;
         this.firebaseSaPath = firebaseSaPath;
+        this.firebaseSaJson = firebaseSaJson;
         this.corsOrigins = corsOrigins;
         this.dbUrl = dbUrl;
     }
@@ -45,11 +48,16 @@ public class ProductionConfigValidator implements ApplicationRunner {
         if (!env.acceptsProfiles(Profiles.of("production"))) return;
         List<String> missing = new ArrayList<>();
         if (isBlank(firebaseProjectId)) missing.add("FIREBASE_PROJECT_ID");
-        if (isBlank(firebaseSaPath)) missing.add("FIREBASE_SERVICE_ACCOUNT_PATH");
+        if (isBlank(firebaseSaPath) && isBlank(firebaseSaJson))
+            missing.add("FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON");
         if (isBlank(corsOrigins) || corsOrigins.contains("localhost"))
             missing.add("CORS_ALLOWED_ORIGINS (must be a real production origin)");
         if (isBlank(dbUrl) || dbUrl.contains("localhost"))
             missing.add("DB_URL (must not be localhost in production)");
+        if (!isBlank(dbUrl) && dbUrl.contains("jdbc:mysql")
+                && (dbUrl.contains("useSSL=false") || dbUrl.contains("requireSSL=false")
+                    || dbUrl.contains("verifyServerCertificate=false")))
+            missing.add("DB_URL TLS (useSSL/requireSSL must not be disabled; never set verifyServerCertificate=false)");
         if (missing.isEmpty()) {
             log.info("Production configuration validated");
             return;

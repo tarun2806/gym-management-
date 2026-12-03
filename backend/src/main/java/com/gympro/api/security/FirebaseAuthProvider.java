@@ -34,6 +34,9 @@ public class FirebaseAuthProvider {
     @Value("${firebase.service-account-path:}")
     private String serviceAccountPath;
 
+    @Value("${firebase.service-account-json:}")
+    private String serviceAccountJson;
+
     private FirebaseAuth firebaseAuth;
 
     @PostConstruct
@@ -41,9 +44,9 @@ public class FirebaseAuthProvider {
         try {
             if (FirebaseApp.getApps().isEmpty()) {
                 FirebaseOptions.Builder builder = FirebaseOptions.builder();
-                if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
-                    builder.setCredentials(
-                            GoogleCredentials.fromStream(new FileInputStream(serviceAccountPath)));
+                GoogleCredentials credentials = resolveCredentials();
+                if (credentials != null) {
+                    builder.setCredentials(credentials);
                 } else {
                     builder.setCredentials(GoogleCredentials.getApplicationDefault());
                 }
@@ -58,6 +61,23 @@ public class FirebaseAuthProvider {
             log.warn("Firebase Admin SDK not initialized — token verification disabled: {}", e.getMessage());
             firebaseAuth = null;
         }
+    }
+
+    /**
+     * Credential resolution order:
+     *  1. firebase.service-account-json -> inline service-account JSON (env var, for containers)
+     *  2. firebase.service-account-path -> service account JSON file (local dev)
+     *  3. Application Default Credentials
+     */
+    private GoogleCredentials resolveCredentials() throws Exception {
+        if (serviceAccountJson != null && !serviceAccountJson.isBlank()) {
+            return GoogleCredentials.fromStream(
+                    new java.io.ByteArrayInputStream(serviceAccountJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+        if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
+            return GoogleCredentials.fromStream(new FileInputStream(serviceAccountPath));
+        }
+        return null;
     }
 
     /** Returns verified token claims, or null if invalid/disabled. */

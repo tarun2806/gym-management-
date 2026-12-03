@@ -35,6 +35,9 @@ firebase:
   # Path to a Firebase service-account JSON for Admin SDK token verification.
   # Never commit the file; provide via env var in deployed environments.
   service-account-path: ${FIREBASE_SERVICE_ACCOUNT_PATH:}
+  # Inline service-account JSON for container deployments (Render env vars).
+  # Prefer this over the path when no credentials file exists.
+  service-account-json: ${FIREBASE_SERVICE_ACCOUNT_JSON:}
 
 app:
   base-url: ${APP_BASE_URL:http://localhost:5173}
