@@ -1,147 +1,124 @@
 # GYMPRO — Gym Management System
 
-A production-oriented gym operations portal built with React 19, TypeScript, Vite, Tailwind CSS, and Firebase (Auth + Cloud Firestore). It handles the full staff workflow: members, memberships, classes, bookings, attendance, trainers, workout and diet programming, equipment maintenance, payments, and reporting — with a role-based capability model enforced on both the client and by Firestore security rules.
+A multi-tenant gym operations platform: staff portal for members, memberships, classes, bookings, attendance, trainers, workout & diet plans, equipment, inventory, payments, and reporting — plus a member self-service portal, subscription billing, and platform administration. Built with React 19, Spring Boot 3.5, and MySQL/TiDB, secured by Firebase Authentication with server-side RBAC and organization/branch isolation.
+
+## Live Demo
+
+| | |
+|---|---|
+| **🌐 Live Website** | **[gympro-taupe-ten.vercel.app](https://gympro-taupe-ten.vercel.app/)** |
+| **⚙️ Backend API** | [gympro-backend-0owr.onrender.com](https://gympro-backend-0owr.onrender.com) |
+| **❤️ Health Check** | [gympro-backend-0owr.onrender.com/api/health](https://gympro-backend-0owr.onrender.com/api/health) |
+
+[![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)](https://gympro-taupe-ten.vercel.app/)
+[![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render)](https://gympro-backend-0owr.onrender.com)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot)](backend/pom.xml)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](frontend/package.json)
+[![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk)](backend/pom.xml)
+[![Tests](https://img.shields.io/badge/Tests-221%20passing-brightgreen)](#testing)
+
+> Free-tier demo: the backend sleeps after ~15 min idle — the first request may take up to ~60s (cold start).
 
 ## Tech Stack
 
-- **React 19** + **TypeScript** (~5.8, strict mode)
-- **Vite 7** (build tool) with route-level code splitting
-- **Tailwind CSS 3** (+ tailwindcss-animate, tailwind-merge)
-- **Firebase 12** — Authentication (email/password, Google) and Cloud Firestore
-- **react-router-dom 7** — HashRouter, protected routes
-- **recharts** — dashboard and report visualizations
-- **lucide-react** — icon set
-- **Vitest** + **@testing-library/react** — unit and component test runner
+**Frontend** (`frontend/`)
+- React 19 + JavaScript/JSX, Vite, Tailwind CSS, React Router
+- Firebase JS SDK (Authentication only)
+- Vitest + Testing Library
 
-## Prerequisites
+**Backend** (`backend/`)
+- Java 25, Spring Boot 3.5.6, Spring Security, Spring Data JPA / Hibernate 6.6
+- MySQL Connector/J + HikariCP; Flyway migrations (V1–V8)
+- Firebase Admin SDK (ID-token verification)
+- Maven; JUnit/Mockito/Spring test suites
 
-- Node.js 20+ (LTS)
-- A Firebase project with **Authentication (Email/Password + optional Google provider)** and **Cloud Firestore** enabled
-- Firestore rules deployed from `firestore.rules` and indexes from `firestore.indexes.json`
+**Infrastructure**
+- Vercel (frontend hosting), Render (backend Docker), TiDB Cloud (MySQL-compatible DB), Firebase Auth
+
+## Features
+
+- **Multi-tenant** organizations & branches with server-side isolation
+- **RBAC**: platform admin, org owner/admin, branch manager, trainer, staff, member
+- Members, trainers, membership plans, subscriptions & entitlement gating
+- Classes & bookings (capacity + duplicate prevention), attendance check-in/out
+- Payments, invoices, expenses, payroll (offline records; Razorpay integration present but dormant)
+- Workout & diet plans, PT packages/sessions
+- Equipment & inventory with stock-movement audit trail
+- Member self-service portal (`/api/me/*`)
+- Owner activation keys, member invitations, platform administration
+- Dashboard & reports computed from live data
+
+## Project Structure
+
+```
+frontend/          React SPA (Vite) — all UI
+  src/lib/api.js   API client (Firebase token + tenant headers)
+  src/lib/firebase.js  Firebase client init (env-driven)
+backend/           Spring Boot REST API
+  src/main/java/com/gympro/api/   controllers, services, security, models
+  src/main/resources/db/migration/  Flyway V1–V8
+  Dockerfile       Render deployment image
+docs/              deployment-audit, security, integration, features, qa, release docs
+server/            legacy Express code — not deployed, kept for reference
+```
 
 ## Getting Started
 
-1. **Install dependencies** (uses the committed `package-lock.json`):
-   ```bash
-   npm ci
-   ```
-2. **Configure Firebase**:
-   ```bash
-   cp .env.example .env
-   # then fill in the six VITE_FIREBASE_* values from
-   # Firebase console → Project settings → General → Your apps
-   ```
-3. **Deploy security rules and indexes** (one-time setup, requires the `firebase` CLI):
-   ```bash
-   npm i -g firebase-tools
-   firebase login
-   firebase deploy --only firestore:rules,firestore:indexes
-   ```
-4. **Seed an initial owner** — the deployed rules only permit self-signup with role `user`, so a bootstrap owner must be provisioned once:
-   ```bash
-   node scripts/create-temp-admin.mjs <email> <password>
-   ```
-5. **Start the dev server**:
-   ```bash
-   npm run dev
-   ```
+**Prerequisites**: Java 25, Maven, Node 20+, Docker Desktop, a Firebase project.
 
-## Available Scripts
+```bash
+# 1. Database (local MySQL 8.4)
+cd backend && docker compose up -d
 
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Vite dev server with HMR |
-| `npm run build` | Type-check (`tsc -b`) then production bundle (`vite build`) |
-| `npm run preview` | Serve the built `dist/` locally |
-| `npm run lint` | ESLint across the repo |
-| `npm test` | Run the Vitest suite once |
-| `npm run test:watch` | Watch mode |
-| `npm run test:coverage` | Coverage report (v8) |
+# 2. Backend (:8090) — spring-dotenv loads backend/.env automatically
+cp backend/.env.example backend/.env   # fill DB_*, FIREBASE_*
+cd backend && mvn spring-boot:run
 
-## Architecture
-
-The app is organised around four surfaces, each with a distinct responsibility:
-
-- **Dashboard** — read-only overview (KPIs derived from Firestore queries; no hardcoded values).
-- **Admin Panel** (`/admin`) — privileged workspace for account provisioning, role assignment, gym-wide configuration, audit logs, and data backup. Route is gated by the `admin` capability.
-- **Operations** — daily pages: Members, Classes, Attendance, Trainers, Workout Plans, Diet Plans, Equipment, Membership Plans, Payments, Reports. Each is gated by a specific capability.
-- **Profile & Settings** (`/settings`) — personal account preferences (name, contact, notification toggles, password change). Distinct from gym-wide configuration, which lives under Admin → Gym.
-
-### Capability-Based Authorization
-
-Roles are `owner | admin | manager | staff | user`. Rather than sprinkling `role === 'admin'` checks through the UI, every route, sidebar entry, and action button is gated by a **capability** from `src/lib/permissions.ts`:
-
-```ts
-roleHas(user.role, 'payments')   // used by ProtectedRoute
-can('members.create')            // exposed via AuthContext
+# 3. Frontend (:5173)
+cd frontend && cp .env.example .env     # fill VITE_FIREBASE_* + VITE_API_BASE_URL
+npm install && npm run dev
 ```
-
-The same capability names appear in Firestore rules (`isStaff()`, `isManager()`, `isOwner()`), so the client-side boundary and the server-side boundary stay aligned. The `users/{uid}.role` field is currently client-writable; see "Known limitations" below.
-
-### Data Model
-
-Firestore collections (see `src/types/index.ts` for the TypeScript shapes):
-
-`users` · `members` · `trainers` · `classes` · `class_bookings` · `attendance` · `equipment` · `membership_plans` · `workout_plans` · `diet_plans` · `payments` · `settings` · `system_logs`
-
-Business rules that derive state (plan lifecycle, membership expiry, equipment availability, adherence percentages) live in `src/lib/plans.ts`, `src/lib/workouts.ts`, `src/lib/notifications.ts`, and `src/utils/dates.ts` so the UI, tests, and any future backend all share one source of truth.
-
-### Project Layout
-
-```
-src/
-  components/     Reusable UI primitives (Button, Card, Modal, Layout, Sidebar, Header, …)
-  contexts/       AuthContext — Firebase session, role resolution, `can(capability)`
-  lib/            firebase.ts · permissions.ts · plans.ts · workouts.ts · notifications.ts
-  pages/          One file per route (Dashboard, Members, Payments, Admin, Settings, …)
-  types/          Domain interfaces
-  utils/          dates.ts · export.ts (CSV/JSON helpers)
-  App.tsx         Route table with lazy/Suspense + ProtectedRoute guards
-firestore.rules       Server-side capability enforcement
-firestore.indexes.json  Composite indexes required by production queries
-```
-
-## Testing
-
-Run `npm test` to execute the Vitest suite. Coverage lives alongside source in `__tests__/` folders:
-
-- `src/lib/__tests__/permissions.test.ts` — role/capability matrix, `assignableRoles` boundaries
-- `src/utils/__tests__/dates.test.ts` — `toISO`, `planDurationDays`, `addDays`, `expiryStatus`
-- `src/lib/__tests__/plans.test.ts` — plan validation, active/inactive lifecycle
-- `src/lib/__tests__/workouts.test.ts` — adherence stats derived from completion log
-- `src/lib/__tests__/notifications.test.ts` — membership-expiry and equipment-maintenance notification derivation
-
-Firestore emulator security tests (allowed/denied operations per role) are a planned follow-up: they require the Firebase emulator (`firebase emulator:firestore`) and are intentionally not run in `npm test` today.
-
-## Deployment
-
-Two hosting targets are configured:
-
-- **Netlify** — `netlify.toml` builds with `npm run build` and publishes `dist/`, with SPA rewrites.
-- **Firebase Hosting** — `firebase.json` serves `dist/` with SPA rewrites.
-
-Pick one canonical path per environment. Rules and indexes must be deployed from `firestore.rules` / `firestore.indexes.json` regardless of host.
-
-## Known Limitations
-
-- **Roles are stored in a client-writable `users/{uid}` document.** Firestore rules read this document for `isStaff()` / `isManager()` / `isOwner()` checks, which stops casual tampering but is not a hard trust boundary. Migrating to **Firebase custom claims** (or a Cloud Function writing an `idToken` claim) requires the Blaze plan and is scheduled as a follow-up.
-- **Two-factor authentication is not implemented.** The Settings page shows an honest "Coming soon" notice rather than a fake toggle — the workspace relies on Firebase email/password + Google sign-in only until a Phone Auth flow is wired.
-- **Payments are manual records**, not a real provider integration. Card, UPI, cash etc. are logged as free-form records; there is no webhook, no idempotency, no refund flow. Do not use the "revenue" figures as accounting truth until a provider is connected.
 
 ## Environment Variables
 
-Set in `.env` (gitignored; template in `.env.example`):
+- **Frontend** (`frontend/.env`, public by design): `VITE_API_BASE_URL`, six `VITE_FIREBASE_*`, optional `VITE_RAZORPAY_KEY_ID`, `VITE_CONTACT_EMAIL`
+- **Backend** (`backend/.env`, server-only secrets): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_PATH` or `FIREBASE_SERVICE_ACCOUNT_JSON`, `PLATFORM_ADMIN_EMAILS`, `CORS_ALLOWED_ORIGINS`, `APP_BASE_URL`, optional `MAIL_*`, `RAZORPAY_*`
 
-```
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
+Full contracts: `frontend/.env.example`, `backend/.env.example`, `docs/deployment/BACKEND_ENVIRONMENT_VARIABLES.md`.
+
+## Testing
+
+```bash
+cd backend  && mvn test          # 108 tests — auth, RBAC, tenant isolation, subscriptions
+cd frontend && npx vitest run    # 113 tests
+cd frontend && npm run lint      # 0 errors
+cd frontend && npm run build     # production bundle
 ```
 
-These values are **public** by design — the Firebase Web SDK exposes them in the browser bundle. Firestore security rules are what actually protect data; a caller with these keys but no valid Auth session (and no matching role document) cannot read or write anything.
+Playwright E2E (67 tests, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGHT_E2E_REPORT.md` for repro steps.
+
+## Deployment
+
+- **Frontend**: Vercel — auto-deploys `main`; config in `frontend/vercel.json`
+- **Backend**: Render — Docker (`backend/Dockerfile`); env vars in Render dashboard; `SPRING_PROFILES_ACTIVE=production` enforces fail-fast config validation
+- Runbooks: `docs/release/PRODUCTION_DEPLOYMENT_RUNBOOK.md`, `docs/release/FINAL_PROJECT_HANDOVER.md`
+
+## Security
+
+- Firebase ID tokens verified server-side on every API request; production fails closed if credentials are missing
+- Org/branch isolation enforced in `OrgContextService` + scoped repositories — not just hidden in UI
+- Rate limiting on sensitive endpoints; restrictive CORS (exact origins); parameterized JPA only
+- No secrets in the repo — `.env*`, service-account JSON, keys all gitignored; verified clean git history
+- Reports: `docs/security/`, `docs/qa/SECURITY_AUDIT_REPORT.md`
+
+## Known Limitations
+
+- Production subscription plans are empty until seeded via platform admin (owner decision pending)
+- Razorpay payments dormant until keys are configured; offline payment recording works today
+- SMTP not configured — invitation/expiry emails require `MAIL_*` credentials
+- Render free tier: ~1 min cold starts after 15 min idle
+- Plan quota limits (members/trainers/branches per subscription tier) not yet implemented
+- In-memory rate limiting is per-instance (fine at current scale)
 
 ## License
 
