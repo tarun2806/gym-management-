@@ -58,7 +58,7 @@ class FirebaseAuthProviderTest {
 
     @Test
     void missingCredentials_productionProfile_failsFast() {
-        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        when(env.acceptsProfiles(Profiles.of("production", "staging"))).thenReturn(true); // prod-or-staging fail-closed query
         configure("proj-x", "", "");
         // ADC lookup also fails in test env → init must throw in production.
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
@@ -66,8 +66,26 @@ class FirebaseAuthProviderTest {
     }
 
     @Test
+    void missingCredentials_stagingProfile_failsFast() {
+        when(env.acceptsProfiles(any(Profiles.class))).thenReturn(true); // staging profile active
+        configure("gympro-staging-89d71", "", "");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
+        assertTrue(ex.getMessage().contains("token verification disabled"));
+    }
+
+    @Test
+    void missingCredentials_nonProductionProfile_doesNotFailFast() {
+        // Only the "production" profile fails closed; any other profile
+        // (dev, demo-local) warns and disables verification instead.
+        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(false);
+        configure("gym-management-1d3a8", "", "");
+        assertDoesNotThrow(() -> provider.init());
+        assertNull(ReflectionTestUtils.getField(provider, "firebaseAuth"));
+    }
+
+    @Test
     void missingServiceAccountFile_failsWithClearError() throws Exception {
-        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        when(env.acceptsProfiles(Profiles.of("production", "staging"))).thenReturn(true); // prod-or-staging fail-closed query
         configure("proj-x", tempDir.resolve("nope.json").toString(), "");
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
         assertTrue(ex.getMessage().contains("does not point to a readable file"));
@@ -77,14 +95,14 @@ class FirebaseAuthProviderTest {
     void unreadableServiceAccountFile_treatedAsMissing() throws Exception {
         File f = writeJson("sa.json", "{}");
         assertTrue(f.setReadable(false));
-        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        when(env.acceptsProfiles(Profiles.of("production", "staging"))).thenReturn(true); // prod-or-staging fail-closed query
         configure("proj-x", f.getAbsolutePath(), "");
         assertThrows(IllegalStateException.class, () -> provider.init());
     }
 
     @Test
     void invalidJsonCredential_rejectedBySdk() throws Exception {
-        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        when(env.acceptsProfiles(Profiles.of("production", "staging"))).thenReturn(true); // prod-or-staging fail-closed query
         configure("proj-x", "", "{not valid json");
         assertThrows(IllegalStateException.class, () -> provider.init());
     }
@@ -94,7 +112,7 @@ class FirebaseAuthProviderTest {
         // Invalid JSON is consulted first — its parse error must surface,
         // proving JSON env wins over the (valid-path) file.
         File good = writeJson("sa.json", "{}");
-        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        when(env.acceptsProfiles(Profiles.of("production", "staging"))).thenReturn(true); // prod-or-staging fail-closed query
         configure("proj-x", good.getAbsolutePath(), "{bad");
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
         assertFalse(ex.getMessage().contains("readable file")); // path check never reached
