@@ -4,12 +4,12 @@ GymPro deploys automatically via Git integration. This runbook covers release + 
 
 ## Normal release (code change → production)
 
-1. **Pre-merge**: `cd backend && mvn test` (108 expected), `cd frontend && npm run build && npx vitest run` (113 expected), `npm run lint` (0 errors)
+1. **Pre-merge**: `cd backend && mvn test` (181 expected), `cd frontend && npm run build && npx vitest run` (113 expected), `npm run lint` (0 errors)
 2. Merge to `main` → Vercel auto-builds frontend, Render auto-builds backend Docker image
 3. **Watch deploys**: Vercel dashboard → Deployments; Render dashboard → Events/Logs
 4. **Verify backend** (allow ~60s cold start):
    - `curl https://gympro-backend-0owr.onrender.com/api/health` → `{"status":"ok"}`
-   - Render logs: look for `FirebaseAuthProvider initialized`, `Successfully validated 8 migrations`, `Started GymProApplication`
+   - Render logs: look for `FirebaseAuthProvider initialized`, `Successfully validated 11 migrations`, `Started GymProApplication`
 5. **Verify frontend**: load `https://gympro-taupe-ten.vercel.app`, login with test account
 6. **Smoke test**: dashboard loads, members list loads, one write operation (e.g. add test member → delete)
 

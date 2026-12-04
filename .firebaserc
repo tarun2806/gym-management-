@@ -1,6 +1,5 @@
 {
   "projects": {
-    "default": "gym-management-1d3a8",
     "production": "gym-management-1d3a8"
   }
 }

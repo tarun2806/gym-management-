@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { api } from "./api";
 const CURRENCY_MAP = {
   "INR (\u20B9)": { symbol: "\u20B9", code: "INR" },
   "USD ($)": { symbol: "$", code: "USD" },
@@ -17,11 +16,16 @@ function resolveCurrency(raw) {
 function useCurrency() {
   const [info, setInfo] = useState(resolveCurrency(null));
   useEffect(() => {
-    api("/api/settings/app_preferences").then((prefs) => {
+    let cancelled = false;
+    import("./api").then(({ api }) => api("/api/settings/app_preferences")).then((prefs) => {
+      if (cancelled) return;
       const currency = prefs?.currency;
       setInfo(resolveCurrency(typeof currency === "string" ? currency : null));
     }).catch(() => {
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   return info;
 }

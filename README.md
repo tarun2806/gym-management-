@@ -102,6 +102,7 @@ Playwright E2E (29 specs, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGH
 - **Frontend**: Vercel — auto-deploys `main`; config in `frontend/vercel.json`
 - **Backend**: Render — Docker (`backend/Dockerfile`); env vars in Render dashboard; `SPRING_PROFILES_ACTIVE=production` enforces fail-fast config validation
 - Runbooks: `docs/release/PRODUCTION_DEPLOYMENT_RUNBOOK.md`, `docs/release/FINAL_PROJECT_HANDOVER.md`
+- **Firebase CLI**: `.firebaserc` intentionally has no `default` alias — every command requires explicit project selection, e.g. `firebase deploy --only firestore:rules --project production` (project `gym-management-1d3a8`)
 
 ## Security
 

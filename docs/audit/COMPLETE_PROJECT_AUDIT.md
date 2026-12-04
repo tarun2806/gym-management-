@@ -1,6 +1,20 @@
 # GymPro — Complete Project Audit
 
-Date: 2026-12-04 · Commit audited: `19d6c3b` (main) · Auditor: Devin
+Date: 2026-12-04 · Commit audited: `d0d70bb` (main) + working-tree remediation · Auditor: Devin
+
+## 0. Round 2 — Firestore rules, CI failure, user-data exposure (this pass)
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| R2-01 | **Critical** | `firestore.rules` legacy collections (`members`, `payments`, `attendance`, `settings`, etc.) allowed **any email-verified user** full read/write — cross-tenant data exposure for any data ever stored in Firestore | **Fixed** — all 11 legacy collections now `allow read, write: if false` (client never accesses Firestore; verified zero `db`/`collection()` usage in `src/`); Admin SDK unaffected |
+| R2-02 | High | Rules bugs: `request.resource.data` used in **read** rules (`organization_memberships`, `branches`) — always null on reads → broken/deny; `system_logs` referenced undefined `key` → evaluation error; `callerRole()` used `request.auth.token.role` which errors when claim absent; `isOrgOwner` required `callerRole()=='org_owner'` though org roles live in membership docs | **Fixed** — `resource.data` for reads, `isOrgManager(resource.data.org_id)` for logs, users-doc role via `.data.get('role','member')`, membership role authoritative |
+| R2-03 | High | `branches` update allowed org_id/manager_id mutation — a branch manager could move a branch to another org or reassign `manager_id` | **Fixed** — update requires `org_id` unchanged and `manager_id` unchanged on the manager path |
+| R2-04 | **High** | `AdminController` returned raw `User` JPA entity from `GET/PUT /admin/users/{id}` and `PATCH .../status` → serialized `passwordHash`, `notificationState`, `preferences` to org admins | **Fixed** — `userView()` safe-map DTO on all three endpoints + `@JsonIgnore` on `User.getPasswordHash()` as defense-in-depth |
+| R2-05 | High (CI) | Frontend CI failure: `currency.test.js` → `currency.js` → `api.js` → `firebase.js` threw `Missing Firebase configuration` — pure unit test required real env | **Fixed** — `useCurrency` now lazy `import("./api")` inside effect; `currency.js` has no static Firebase-chain import; 113/113 pass with env unset |
+| R2-06 | Medium (CI) | `npm run test:rules` referenced nonexistent `vitest.rules.config.ts` (actual: `.js`) — rules tests could never run in CI | **Fixed** — script corrected |
+| R2-07 | Medium | `.firebaserc` `default` alias pointed at production — bare `firebase deploy` would hit prod | **Fixed** — `default` removed; only `production` alias remains; every CLI command now requires `--project` (documented in README + migration script) |
+
+Rules tests rewritten: **149 tests** covering unauthenticated, no-membership, cross-org A/B isolation, role matrix on retired collections, platform admin, system_logs scoping, org_id/manager_id tampering — all pass on the Firestore emulator.
 
 ## 1. Executive summary
 
@@ -64,8 +78,8 @@ Date: 2026-12-04 · Commit audited: `19d6c3b` (main) · Auditor: Devin
 | Frontend Vitest | 113 | 0 | 0 | `npm run test` |
 | Frontend ESLint | 0 errors, 51 warnings | — | — | `npm run lint` |
 | Frontend build | PASS | — | — | `npm run build` |
-| Playwright | not run | — | — | requires dedicated stack; 29 specs present |
-| Firebase rules | not run | — | — | requires emulator; CI job exists |
+| Playwright | not run | — | — | requires dedicated stack + 7 Firebase test identities; 29 specs present |
+| Firebase rules | 149/149 | 0 | 0 | `npm run test:rules` (emulator) |
 | CI (GitHub) | not verifiable | — | — | `gh` unauthenticated; workflow fix applied statically |
 
 ## 7. Changed files
@@ -85,8 +99,16 @@ Date: 2026-12-04 · Commit audited: `19d6c3b` (main) · Auditor: Devin
 - `backend/.../dashboard/DashboardController.java` — DB aggregates, org timezone
 - `backend/.../migration/MigrationImportRunner.java` — column allowlist, transactional
 - `frontend/package-lock.json` — grpc-js 1.14.7 for firebase-tools chain (transitive)
-- `.firebaserc` — aliases corrected to `gym-management-1d3a8`
-- `README.md` — counts/migrations updated
+- `.firebaserc` — `default` alias removed (prod deploys need explicit `--project`)
+- `firestore.rules` — legacy collections denied; org-scoped structural rules; read-rule bug fixes
+- `frontend/firestore-tests/rules.test.js` — rewritten, 149 tests
+- `frontend/src/lib/currency.js` — lazy api import (CI fix)
+- `frontend/package.json` — `test:rules` config path `.ts`→`.js`
+- `backend/.../admin/AdminController.java` — `userView()` DTO on user endpoints
+- `backend/.../model/User.java` — `@JsonIgnore` on passwordHash
+- `scripts/migrate-to-custom-claims.js` — deploy hint uses `--project production`
+- `docs/release/PRODUCTION_DEPLOYMENT_RUNBOOK.md` — 181 tests / 11 migrations
+- `README.md` — counts/migrations + Firebase CLI project-selection note
 
 ## 8. Remaining risks / blockers
 

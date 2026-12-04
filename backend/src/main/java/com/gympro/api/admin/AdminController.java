@@ -237,12 +237,25 @@ public class AdminController {
         return Map.of("organization_id", orgId, "new_owner", targetUserId);
     }
 
-    /** User profile lookup — owner/admin only. */
+    /** User profile lookup — owner/admin only. Returns a safe view (no credentials or private fields). */
     @GetMapping("/users/{userId}")
-    public User user(@RequestHeader("X-Org-Id") String orgId, @PathVariable String userId) {
+    public Map<String, Object> user(@RequestHeader("X-Org-Id") String orgId, @PathVariable String userId) {
         orgContext.requireRole(orgId, "org_owner", "org_admin");
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return userView(userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
+
+    /** Safe serialization of a User — never exposes passwordHash or private state. */
+    private static Map<String, Object> userView(User u) {
+        Map<String, Object> row = new java.util.LinkedHashMap<>();
+        row.put("id", u.getId());
+        row.put("email", u.getEmail());
+        row.put("username", u.getUsername());
+        row.put("status", u.getStatus());
+        row.put("email_verified", u.isEmailVerified());
+        row.put("created_at", u.getCreatedAt());
+        row.put("last_login_at", u.getLastLoginAt());
+        return row;
     }
 
     /** All users in the org with their membership role — admin roster. */
@@ -255,13 +268,7 @@ public class AdminController {
                         OrganizationMembership::getUserId, m -> m, (a, b) -> a));
         return userRepository.findAllById(byUser.keySet()).stream()
                 .map(u -> {
-                    Map<String, Object> row = new java.util.LinkedHashMap<>();
-                    row.put("id", u.getId());
-                    row.put("email", u.getEmail());
-                    row.put("username", u.getUsername());
-                    row.put("status", u.getStatus());
-                    row.put("email_verified", u.isEmailVerified());
-                    row.put("created_at", u.getCreatedAt());
+                    Map<String, Object> row = userView(u);
                     OrganizationMembership m = byUser.get(u.getId());
                     if (m != null) {
                         row.put("role", m.getRole());
@@ -313,7 +320,7 @@ public class AdminController {
 
     /** Upsert a user profile (called after Firebase Auth account creation). */
     @PutMapping("/users/{userId}")
-    public User upsertUser(@RequestHeader("X-Org-Id") String orgId,
+    public Map<String, Object> upsertUser(@RequestHeader("X-Org-Id") String orgId,
                            @PathVariable String userId,
                            @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
@@ -334,12 +341,12 @@ public class AdminController {
                         .writeValueAsString(body.get("preferences")));
             } catch (Exception ignored) { }
         }
-        return userRepository.save(u);
+        return userView(userRepository.save(u));
     }
 
     /** Suspend/reactivate a user account. */
     @PatchMapping("/users/{userId}/status")
-    public User setUserStatus(@RequestHeader("X-Org-Id") String orgId,
+    public Map<String, Object> setUserStatus(@RequestHeader("X-Org-Id") String orgId,
                               @PathVariable String userId,
                               @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
@@ -351,7 +358,7 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid status");
         }
         u.setStatus(status);
-        return userRepository.save(u);
+        return userView(userRepository.save(u));
     }
 
     /** Global account deletion — org_owner only, last-owner protected.

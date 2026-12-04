@@ -116,7 +116,7 @@ async function migrateRolesToCustomClaims() {
       console.log('');
       console.log('NEXT STEPS:');
       console.log('1. Update firestore.rules to read from custom claims');
-      console.log('2. Deploy updated rules: firebase deploy --only firestore:rules');
+      console.log('2. Deploy updated rules: firebase deploy --only firestore:rules --project production');
       console.log('3. Test the application');
       console.log('4. Delete service-account.json (CRITICAL!)');
     } else if (migrated > 0) {

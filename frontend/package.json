@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:rules": "cd .. && firebase emulators:exec --only firestore 'cd frontend && npx vitest run --config vitest.rules.config.ts'",
+    "test:rules": "cd .. && firebase emulators:exec --only firestore 'cd frontend && npx vitest run --config vitest.rules.config.js'",
     "emulator:start": "firebase emulators:start --only firestore",
     "emulator:stop": "pkill -f 'firebase-tools' || true"
   },
