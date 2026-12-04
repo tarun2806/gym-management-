@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface SystemLogRepository extends JpaRepository<SystemLog, String> {
     List<SystemLog> findTop50ByOrderByCreatedAtDesc();
+    List<SystemLog> findTop50ByOrgIdOrderByCreatedAtDesc(String orgId);
 }

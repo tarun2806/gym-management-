@@ -28,6 +28,15 @@ public class MembershipPlan {
     @Column(columnDefinition = "json")
     private String features;
 
+    @Column(columnDefinition = "text")
+    private String description;
+
+    @Column(length = 10)
+    private String currency = "INR";
+
+    @Column(name = "billing_type", length = 20)
+    private String billingType = "one_time";
+
     @Column(nullable = false, length = 20)
     private String status = "active";
 

@@ -4,10 +4,14 @@ import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.mail.EmailService;
 import com.gympro.api.model.Member;
 import com.gympro.api.model.MemberInvitation;
+import com.gympro.api.model.MemberSubscription;
+import com.gympro.api.model.MembershipPlan;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.platform.PlatformAdminController;
 import com.gympro.api.repository.MemberInvitationRepository;
 import com.gympro.api.repository.MemberRepository;
+import com.gympro.api.repository.MemberSubscriptionRepository;
+import com.gympro.api.repository.MembershipPlanRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,15 +37,21 @@ public class MemberController {
     private final MemberInvitationRepository inviteRepository;
     private final OrgContextService orgContext;
     private final EmailService emailService;
+    private final MemberSubscriptionRepository subscriptionRepository;
+    private final MembershipPlanRepository planRepository;
 
     public MemberController(MemberRepository memberRepository,
                             MemberInvitationRepository inviteRepository,
                             OrgContextService orgContext,
-                            EmailService emailService) {
+                            EmailService emailService,
+                            MemberSubscriptionRepository subscriptionRepository,
+                            MembershipPlanRepository planRepository) {
         this.memberRepository = memberRepository;
         this.inviteRepository = inviteRepository;
         this.orgContext = orgContext;
         this.emailService = emailService;
+        this.subscriptionRepository = subscriptionRepository;
+        this.planRepository = planRepository;
     }
 
     @GetMapping
@@ -115,6 +125,7 @@ public class MemberController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name is required");
         }
         Member saved = memberRepository.save(member);
+        recordSubscription(orgId, m, saved, null);
         if (body.get("send_invite") != null && Boolean.parseBoolean(String.valueOf(body.get("send_invite")))
                 && saved.getEmail() != null && !saved.getEmail().isBlank() && saved.getUserId() == null) {
             sendInvite(orgId, m, saved);
@@ -136,7 +147,7 @@ public class MemberController {
         inv.setInvitedBy(orgContext.principal().uid());
         inv.setExpiresAt(Instant.now().plus(INVITE_TTL_DAYS, java.time.temporal.ChronoUnit.DAYS));
         inviteRepository.save(inv);
-        emailService.sendMemberInvite(member.getEmail(), member.getName(), raw);
+        emailService.sendMemberInvite(member.getEmail(), member.getName(), raw, inv.getId());
     }
 
     @PutMapping("/{id}")
@@ -157,7 +168,18 @@ public class MemberController {
         if (body.containsKey("plan_id")) member.setPlanId(str(body, "plan_id"));
         if (body.containsKey("plan_name")) member.setPlanName(str(body, "plan_name"));
         if (body.containsKey("expiry_date")) member.setExpiryDate(date(body, "expiry_date"));
-        return memberRepository.save(member);
+        Member saved = memberRepository.save(member);
+        if (body.containsKey("plan_id")) {
+            // Plan change = new subscription period; close the previous one.
+            subscriptionRepository
+                    .findFirstByMemberIdAndStatusOrderByCreatedAtDesc(member.getId(), "active")
+                    .ifPresent(prev -> {
+                        prev.setStatus("cancelled");
+                        subscriptionRepository.save(prev);
+                    });
+            recordSubscription(orgId, m, saved, null);
+        }
+        return saved;
     }
 
     @DeleteMapping("/{id}")
@@ -170,6 +192,61 @@ public class MemberController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         memberRepository.delete(member);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Org-scoped subscription history — back-office roles only. */
+    @GetMapping("/subscriptions")
+    public List<MemberSubscription> subscriptions(@RequestHeader("X-Org-Id") String orgId,
+                                                  @RequestParam(required = false) String member_id) {
+        OrganizationMembership m = orgContext.requireRole(orgId,
+                "org_owner", "org_admin", "branch_manager", "staff");
+        String branch = orgContext.readBranchScope(m);
+        List<MemberSubscription> rows = member_id != null
+                ? subscriptionRepository.findByOrganizationIdAndMemberIdOrderByCreatedAtDesc(orgId, member_id)
+                : subscriptionRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+        return branch != null ? rows.stream()
+                .filter(s -> branch.equals(s.getBranchId())).toList() : rows;
+    }
+
+    /**
+     * Appends a subscription-history row capturing plan + price at purchase
+     * time. Member.plan* fields remain the live pointer; this row is the
+     * immutable historical record (Phase 6).
+     */
+    private void recordSubscription(String orgId, OrganizationMembership actor, Member member, String paymentId) {
+        if (member.getPlanId() == null || member.getPlanId().isBlank()) return;
+        MemberSubscription s = new MemberSubscription();
+        s.setId(UUID.randomUUID().toString());
+        s.setOrganizationId(orgId);
+        s.setBranchId(member.getBranchId());
+        s.setMemberId(member.getId());
+        s.setPlanId(member.getPlanId());
+        s.setPlanName(member.getPlanName());
+        s.setStartDate(member.getStartDate());
+        s.setEndDate(member.getExpiryDate());
+        s.setPaymentId(paymentId);
+        s.setCreatedBy(actor.getUserId());
+        s.setCreatedAt(Instant.now());
+        planRepository.findById(member.getPlanId())
+                .filter(pl -> pl.getOrganizationId().equals(orgId))
+                .ifPresent(pl -> {
+                    s.setPrice(pl.getPrice());
+                    if (pl.getCurrency() != null) s.setCurrency(pl.getCurrency());
+                });
+        s.setStatus(member.getExpiryDate() != null && member.getExpiryDate().isBefore(LocalDate.now())
+                ? "expired" : "active");
+        // Dedupe: identical active subscription (same plan + end date) must
+        // not be recorded twice — e.g. a retried member update.
+        if ("active".equals(s.getStatus())) {
+            boolean duplicate = subscriptionRepository
+                    .findByOrganizationIdAndMemberIdOrderByCreatedAtDesc(orgId, member.getId())
+                    .stream()
+                    .anyMatch(x -> "active".equals(x.getStatus())
+                            && member.getPlanId().equals(x.getPlanId())
+                            && java.util.Objects.equals(member.getExpiryDate(), x.getEndDate()));
+            if (duplicate) return;
+        }
+        subscriptionRepository.save(s);
     }
 
     private static String str(Map<String, Object> b, String k) {

@@ -4,9 +4,11 @@ import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.model.User;
 import com.gympro.api.repository.OrganizationMembershipRepository;
+import com.gympro.api.repository.OrganizationRepository;
 import com.gympro.api.model.SystemLog;
 import com.gympro.api.repository.SystemLogRepository;
 import com.gympro.api.repository.UserRepository;
+import com.gympro.api.security.AppUserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -28,15 +30,18 @@ public class AdminController {
     private final UserRepository userRepository;
     private final OrganizationMembershipRepository membershipRepository;
     private final SystemLogRepository systemLogRepository;
+    private final OrganizationRepository organizationRepository;
     private final OrgContextService orgContext;
 
     public AdminController(UserRepository userRepository,
                            OrganizationMembershipRepository membershipRepository,
                            SystemLogRepository systemLogRepository,
+                           OrganizationRepository organizationRepository,
                            OrgContextService orgContext) {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
         this.systemLogRepository = systemLogRepository;
+        this.organizationRepository = organizationRepository;
         this.orgContext = orgContext;
     }
 
@@ -53,6 +58,7 @@ public class AdminController {
 
     /** Change a member's org role — owner only for elevated roles. */
     @PatchMapping("/memberships/{membershipId}/role")
+    @Transactional
     public OrganizationMembership setRole(@RequestHeader("X-Org-Id") String orgId,
                                           @PathVariable String membershipId,
                                           @RequestBody Map<String, Object> body) {
@@ -61,22 +67,51 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "role must be one of " + ASSIGNABLE_ROLES);
         }
-        OrganizationMembership caller = orgContext.requireMembership(orgId);
-        boolean elevated = List.of("org_owner", "org_admin").contains(newRole);
-        orgContext.requireRole(orgId, elevated ? new String[]{"org_owner"} : new String[]{"org_owner", "org_admin"});
-        if ("org_owner".equals(newRole) && !"org_owner".equals(caller.getRole())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can grant org_owner");
+        OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
+        // Elevated roles (owner/admin) can only be granted by the org owner.
+        if (List.of("org_owner", "org_admin").contains(newRole)
+                && !"org_owner".equals(caller.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can grant elevated roles");
         }
 
         OrganizationMembership m = membershipRepository.findById(membershipId)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // Elevated current roles can only be changed by the org owner — an
+        // org_admin must not demote the owner or another admin.
+        assertCanModifyElevated(caller, m);
+        // Last-owner protection: the final active owner cannot be demoted.
+        if ("org_owner".equals(m.getRole()) && !"org_owner".equals(newRole)) {
+            assertNotLastActiveOwner(orgId, m);
+        }
         String oldRole = m.getRole();
         m.setRole(newRole);
         OrganizationMembership saved = membershipRepository.save(m);
         audit(orgId, "membership.role_changed", membershipId,
                 "role " + oldRole + " -> " + newRole);
         return saved;
+    }
+
+    /** org_admin must never modify a membership that currently holds an elevated role. */
+    private void assertCanModifyElevated(OrganizationMembership caller, OrganizationMembership target) {
+        if (List.of("org_owner", "org_admin").contains(target.getRole())
+                && !"org_owner".equals(caller.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the owner can change an admin or owner membership");
+        }
+    }
+
+    /** Same protection at user granularity: an org_admin cannot suspend/delete
+     *  or rewrite the profile of a user who holds an elevated membership here. */
+    private void assertCanManageUser(String orgId, OrganizationMembership caller, String userId) {
+        if ("org_owner".equals(caller.getRole())) return;
+        boolean targetElevated = membershipRepository.findByOrganizationId(orgId).stream()
+                .anyMatch(x -> x.getUserId().equals(userId)
+                        && List.of("org_owner", "org_admin").contains(x.getRole()));
+        if (targetElevated) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only the owner can manage an admin or owner user");
+        }
     }
 
     private void audit(String orgId, String action, String targetId, String detail) {
@@ -95,19 +130,111 @@ public class AdminController {
 
     /** Suspend/reactivate a membership — owner/admin. */
     @PatchMapping("/memberships/{membershipId}/status")
+    @Transactional
     public OrganizationMembership setStatus(@RequestHeader("X-Org-Id") String orgId,
                                             @PathVariable String membershipId,
                                             @RequestBody Map<String, Object> body) {
-        orgContext.requireRole(orgId, "org_owner", "org_admin");
+        OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
         OrganizationMembership m = membershipRepository.findById(membershipId)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        assertCanModifyElevated(caller, m);
         String status = String.valueOf(body.getOrDefault("status", ""));
-        if (!List.of("active", "suspended", "pending").contains(status)) {
+        if (!List.of("active", "suspended", "pending", "deactivated").contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid status");
+        }
+        // Last-owner protection: the final active owner cannot be suspended.
+        if (!"active".equals(status)) {
+            assertNotLastActiveOwner(orgId, m);
         }
         m.setStatus(status);
         return membershipRepository.save(m);
+    }
+
+    /**
+     * Decision A (require_one): every org must keep ≥1 active org_owner.
+     * Blocks demotion/suspension/deactivation/removal of the final owner.
+     */
+    private void assertNotLastActiveOwner(String orgId, OrganizationMembership target) {
+        if (!"org_owner".equals(target.getRole()) || !"active".equals(target.getStatus())) return;
+        // Serialize all owner-mutating operations on the org row so two
+        // concurrent requests cannot both observe "another owner exists".
+        organizationRepository.findByIdForUpdate(orgId);
+        long otherOwners = membershipRepository.findByOrganizationId(orgId).stream()
+                .filter(x -> "org_owner".equals(x.getRole())
+                        && "active".equals(x.getStatus())
+                        && !x.getUserId().equals(target.getUserId()))
+                .count();
+        if (otherOwners == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot remove the last active owner — transfer ownership first");
+        }
+    }
+
+    /**
+     * Decision B (org_deactivate): remove a user from THIS org only.
+     * Deactivates their membership(s) here — the global User record, Firebase
+     * account and memberships in other orgs are untouched. Reactivation goes
+     * through PATCH /memberships/{id}/status back to "active".
+     */
+    @PostMapping("/users/{userId}/deactivate")
+    @Transactional
+    public Map<String, Object> deactivateUser(@RequestHeader("X-Org-Id") String orgId,
+                                              @PathVariable String userId) {
+        OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
+        assertCanManageUser(orgId, caller, userId);
+        List<OrganizationMembership> targets = membershipRepository.findByOrganizationId(orgId).stream()
+                .filter(x -> x.getUserId().equals(userId) && "active".equals(x.getStatus()))
+                .toList();
+        if (targets.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no active membership in this organization");
+        }
+        for (OrganizationMembership m : targets) {
+            assertNotLastActiveOwner(orgId, m);
+            m.setStatus("deactivated");
+            membershipRepository.save(m);
+        }
+        audit(orgId, "membership.user_deactivated", userId,
+                "user=" + userId + " memberships=" + targets.size());
+        return Map.of("user_id", userId, "deactivated", targets.size());
+    }
+
+    /**
+     * Ownership transfer (Decision A.5): current owner hands org_owner to an
+     * active member of this org and steps down to org_admin — atomically, so
+     * the org never lacks an owner.
+     */
+    @PostMapping("/ownership/transfer")
+    @Transactional
+    public Map<String, Object> transferOwnership(@RequestHeader("X-Org-Id") String orgId,
+                                                 @RequestBody Map<String, Object> body) {
+        AppUserPrincipal p = orgContext.principal();
+        orgContext.requireRole(orgId, "org_owner"); // caller must be an owner
+        // Lock the org row so transfers serialize against owner removals.
+        organizationRepository.findByIdForUpdate(orgId);
+        String targetUserId = str(body, "user_id");
+        if (targetUserId == null || targetUserId.isBlank() || targetUserId.equals(p.uid())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a different user_id is required");
+        }
+        List<OrganizationMembership> orgMembers = membershipRepository.findByOrganizationId(orgId);
+        OrganizationMembership target = orgMembers.stream()
+                .filter(x -> x.getUserId().equals(targetUserId) && "active".equals(x.getStatus()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "target has no active membership in this organization"));
+        OrganizationMembership callerM = orgMembers.stream()
+                .filter(x -> x.getUserId().equals(p.uid()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        // Promote first, then step down — the org always retains an owner.
+        target.setRole("org_owner");
+        membershipRepository.save(target);
+        callerM.setRole("org_admin");
+        membershipRepository.save(callerM);
+        audit(orgId, "membership.ownership_transferred", target.getId(),
+                "from=" + p.uid() + " to=" + targetUserId);
+        return Map.of("organization_id", orgId, "new_owner", targetUserId);
     }
 
     /** User profile lookup — owner/admin only. */
@@ -166,11 +293,17 @@ public class AdminController {
         }
         userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "user not found"));
+        String mid = userId + ":" + orgId;
+        if (membershipRepository.existsById(mid)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "membership already exists — use the role endpoint to change it");
+        }
         OrganizationMembership m = new OrganizationMembership();
-        m.setId(userId + ":" + orgId);
+        m.setId(mid);
         m.setOrganizationId(orgId);
         m.setUserId(userId);
-        m.setBranchId(str(body, "branch_id"));
+        // Client-supplied branch is validated against the org and the caller's scope.
+        m.setBranchId(orgContext.resolveBranchId(orgId, caller, body.get("branch_id")));
         m.setRole(role);
         m.setStatus("active");
         m.setJoinedAt(Instant.now());
@@ -183,7 +316,8 @@ public class AdminController {
     public User upsertUser(@RequestHeader("X-Org-Id") String orgId,
                            @PathVariable String userId,
                            @RequestBody Map<String, Object> body) {
-        orgContext.requireRole(orgId, "org_owner", "org_admin");
+        OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
+        assertCanManageUser(orgId, caller, userId);
         User u = userRepository.findById(userId).orElseGet(() -> {
             User n = new User();
             n.setId(userId);
@@ -208,7 +342,8 @@ public class AdminController {
     public User setUserStatus(@RequestHeader("X-Org-Id") String orgId,
                               @PathVariable String userId,
                               @RequestBody Map<String, Object> body) {
-        orgContext.requireRole(orgId, "org_owner", "org_admin");
+        OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
+        assertCanManageUser(orgId, caller, userId);
         User u = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String status = str(body, "status");
@@ -219,15 +354,21 @@ public class AdminController {
         return userRepository.save(u);
     }
 
-    /** Delete a user + their memberships in this org (Firebase Auth deletion stays client-side). */
+    /** Global account deletion — org_owner only, last-owner protected.
+     *  Org-level removal should use POST /users/{id}/deactivate instead. */
     @DeleteMapping("/users/{userId}")
     @Transactional
     public org.springframework.http.ResponseEntity<Void> deleteUser(@RequestHeader("X-Org-Id") String orgId,
                                                                    @PathVariable String userId) {
-        orgContext.requireRole(orgId, "org_owner", "org_admin");
-        membershipRepository.findByOrganizationId(orgId).stream()
+        orgContext.requireRole(orgId, "org_owner");
+        assertCanManageUser(orgId, orgContext.requireMembership(orgId), userId);
+        List<OrganizationMembership> mine = membershipRepository.findByOrganizationId(orgId).stream()
                 .filter(m -> m.getUserId().equals(userId))
-                .forEach(membershipRepository::delete);
+                .toList();
+        for (OrganizationMembership m : mine) {
+            assertNotLastActiveOwner(orgId, m);
+        }
+        mine.forEach(membershipRepository::delete);
         userRepository.deleteById(userId);
         return org.springframework.http.ResponseEntity.noContent().build();
     }
@@ -236,7 +377,7 @@ public class AdminController {
     @GetMapping("/logs")
     public List<SystemLog> logs(@RequestHeader("X-Org-Id") String orgId) {
         orgContext.requireRole(orgId, "org_owner", "org_admin");
-        return systemLogRepository.findTop50ByOrderByCreatedAtDesc();
+        return systemLogRepository.findTop50ByOrgIdOrderByCreatedAtDesc(orgId);
     }
 
     /** Append an audit entry — back-office members may log their own actions. */

@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Users, BarChart3, Database, Plus, UserIcon, ShieldCheck, HistoryIcon, ActivityIcon, Building2
- , Shield, Eye, Edit, Trash2, X, Mail, ArrowRight, ChevronRight, Search, Terminal, AlertTriangle } from "lucide-react";
+ , Shield, Eye, Edit, Trash2, X, Mail, ArrowRight, ChevronRight, Search, Terminal, AlertTriangle, Copy, RefreshCw } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { firebaseConfig } from "../../lib/firebase";
 import { api } from "../../lib/api";
 import { initializeApp, deleteApp } from "firebase/app";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "firebase/auth";
 import { assignableRoles, mapLegacyRole } from "../../lib/permissions";
+import { memberInviteService } from "../../lib/services";
 import { logAudit } from "../../lib/audit";
 import { exportToJson } from "../../utils/export";
 import { Button, Card } from "../../components/ui";
@@ -53,6 +54,14 @@ const Admin = () => {
     dateFormat: "DD/MM/YYYY"
   });
   const [gymSaving, setGymSaving] = useState(false);
+  const [invitations, setInvitations] = useState([]);
+  const [inviteBranches, setInviteBranches] = useState([]);
+  const [inviteForm, setInviteForm] = useState({ email: "", role: "staff", branch_id: "" });
+  const [issuedInvite, setIssuedInvite] = useState(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState(null);
+  const [orgTimezone, setOrgTimezone] = useState("Asia/Kolkata");
+  const [currentOrgId, setCurrentOrgId] = useState(null);
   const [formData, setFormData] = useState({
     username: "",
     email: "",
@@ -63,7 +72,65 @@ const Admin = () => {
     fetchUsers();
     fetchLogs();
     fetchGymSettings();
+    fetchInvitations();
+    fetchInviteBranches();
   }, []);
+  const fetchInvitations = async () => {
+    try {
+      const rows = await memberInviteService.list();
+      setInvitations(rows.filter((i) => i.invite_role && i.invite_role !== "member"));
+    } catch (err) {
+      console.error("Invitation fetch failure:", err);
+    }
+  };
+  const fetchInviteBranches = async () => {
+    try {
+      const orgId = user?.uid
+        ? window.localStorage.getItem(`gympro:org:${user.uid}`) : null;
+      if (!orgId) return;
+      const rows = await api(`/api/organizations/${orgId}/branches`, { scope: { orgId } });
+      setInviteBranches(rows.map((b) => ({ id: String(b.id), ...b })));
+    } catch (err) {
+      console.error("Branch fetch failure:", err);
+    }
+  };
+  const handleCreateInvite = async (e) => {
+    e.preventDefault();
+    setInviteBusy(true);
+    setInviteError(null);
+    setIssuedInvite(null);
+    try {
+      const out = await memberInviteService.createAccount(undefined, {
+        role: inviteForm.role,
+        email: inviteForm.email || undefined,
+        branch_id: inviteForm.branch_id || undefined
+      });
+      setIssuedInvite(out);
+      setInviteForm({ email: "", role: "staff", branch_id: "" });
+      fetchInvitations();
+    } catch (err) {
+      setInviteError(err?.message || "Failed to create invitation");
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+  const handleResendInvite = async (id) => {
+    try {
+      const out = await memberInviteService.resend(undefined, id);
+      setIssuedInvite(out);
+      fetchInvitations();
+    } catch (err) {
+      setInviteError(err?.message || "Failed to resend invitation");
+    }
+  };
+  const handleRevokeInvite = async (id) => {
+    try {
+      await memberInviteService.revoke(undefined, id);
+      fetchInvitations();
+    } catch (err) {
+      setInviteError(err?.message || "Failed to revoke invitation");
+    }
+  };
   const fetchUsers = async () => {
     try {
       setLoading(true);
@@ -99,6 +166,14 @@ const Admin = () => {
       ]);
       setGymData((prev) => ({ ...prev, ...info }));
       setPreferences((prev) => ({ ...prev, ...prefs }));
+      const orgId = user?.uid
+        ? window.localStorage.getItem(`gympro:org:${user.uid}`) : null;
+      setCurrentOrgId(orgId);
+      if (orgId) {
+        const orgs = await api("/api/organizations").catch(() => []);
+        const org = (orgs || []).find((o) => String(o.id) === String(orgId));
+        if (org?.timezone) setOrgTimezone(org.timezone);
+      }
     } catch (err) {
       console.error("Gym settings fetch failure:", err);
     }
@@ -216,6 +291,12 @@ const Admin = () => {
     try {
       await api("/api/settings/gym_info", { method: "PUT", body: gymData });
       await api("/api/settings/app_preferences", { method: "PUT", body: preferences });
+      if (currentOrgId && orgTimezone) {
+        await api(`/api/organizations/${currentOrgId}`, {
+          method: "PUT",
+          body: { timezone: orgTimezone }
+        });
+      }
       await logAction("info", "Gym configuration updated", user?.username || "admin", "settings_update");
       showNotification("Gym settings saved", "success");
     } catch (error) {
@@ -240,13 +321,14 @@ const Admin = () => {
     return styles[role] || styles["member"];
   };
   const handleDeleteUser = async (id) => {
-    if (!confirm("Are you sure you want to delete this user?")) return;
+    if (!confirm("Remove this user from the organization? Their account and access to other gyms are not affected.")) return;
     try {
-      await api(`/api/admin/users/${id}`, { method: "DELETE" });
-      await logAction("warning", `User deleted ID: ${id}`, user?.username || "admin", "user_delete");
+      await api(`/api/admin/users/${id}/deactivate`, { method: "POST" });
+      await logAction("warning", `User deactivated ID: ${id}`, user?.username || "admin", "user_deactivate");
+      showNotification("User removed from this organization", "success");
       fetchUsers();
     } catch (error) {
-      showNotification(error.message || "Failed to delete user", "error");
+      showNotification(error.message || "Failed to remove user", "error");
     }
   };
   const logAction = async (level, message, userName, action) => {
@@ -422,6 +504,19 @@ const Admin = () => {
             <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Member Capacity</label>
             <input type="number" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-lg outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50" value={gymData.capacity} onChange={(e) => setGymData({ ...gymData, capacity: e.target.value })} />
           </div>
+          <div className="space-y-2">
+            <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Organization Timezone</label>
+            <select className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm appearance-none cursor-pointer" value={orgTimezone} onChange={(e) => setOrgTimezone(e.target.value)}>
+              <option value="Asia/Kolkata">Asia/Kolkata (IST, UTC+5:30)</option>
+              <option value="Asia/Dubai">Asia/Dubai (GST, UTC+4)</option>
+              <option value="Asia/Singapore">Asia/Singapore (SGT, UTC+8)</option>
+              <option value="Europe/London">Europe/London (GMT/BST)</option>
+              <option value="America/New_York">America/New_York (ET)</option>
+              <option value="America/Los_Angeles">America/Los_Angeles (PT)</option>
+              <option value="Australia/Sydney">Australia/Sydney (AEST)</option>
+            </select>
+            <p className="text-[9px] font-bold text-slate-400">Used for attendance day boundaries and dashboard dates. Does not rewrite historical records.</p>
+          </div>
         </Card>
 
         <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white p-8 space-y-6">
@@ -436,8 +531,6 @@ const Admin = () => {
             <select className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm appearance-none cursor-pointer" value={preferences.language} onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}>
               <option>English (US)</option>
               <option>English (UK)</option>
-              <option>Hindi (IN)</option>
-              <option>Spanish (ES)</option>
             </select>
           </div>
           <div className="space-y-2">
@@ -541,6 +634,106 @@ const Admin = () => {
         </div>
       </Card>
     </div>;
+  const renderInvitations = () => {
+    const statusOf = (inv) => {
+      if (inv.redeemed_at) return "Accepted";
+      if (inv.revoked_at) return "Revoked";
+      if (new Date(inv.expires_at) < new Date()) return "Expired";
+      return "Pending";
+    };
+    const statusClass = (s) => s === "Pending" ? "bg-amber-100 text-amber-700"
+      : s === "Accepted" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500";
+    return <div className="space-y-10 animate-in fade-in duration-700 pb-20">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight">Staff Invitations</h2>
+          <p className="text-slate-500 font-medium mt-1 text-sm">Invite trainers, staff and branch managers by email or copyable link.</p>
+        </div>
+        <Button variant="outline" className="rounded-xl px-4 h-11" icon={RefreshCw} onClick={fetchInvitations}>Refresh</Button>
+      </div>
+
+      {inviteError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{inviteError}</div>}
+
+      {issuedInvite && <Card className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6 space-y-3">
+        <p className="text-xs font-black text-indigo-700 uppercase tracking-widest">Invitation created — share this link</p>
+        <p className="text-xs font-mono text-slate-800 break-all select-all bg-white rounded-xl px-4 py-3 border border-indigo-100">{issuedInvite.invite_link || issuedInvite.token}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" className="rounded-xl px-4 h-10 text-[10px]" icon={Copy}
+            onClick={() => navigator.clipboard.writeText(issuedInvite.invite_link || issuedInvite.token).then(() => showNotification("Invitation link copied", "success")).catch(() => {})}>
+            Copy link
+          </Button>
+          <span className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full ${issuedInvite.email_sent ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+            {issuedInvite.email_sent ? "Email sent" : "Email not sent — share the link manually"}
+          </span>
+          <span className="text-[10px] font-bold text-slate-400">Expires {new Date(issuedInvite.expires_at).toLocaleDateString()}</span>
+        </div>
+      </Card>}
+
+      <Card className="rounded-2xl border-0 shadow-xl shadow-slate-200/40 bg-white p-6 sm:p-8">
+        <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-6">New invitation</h3>
+        <form onSubmit={handleCreateInvite} className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <input type="email" required placeholder="invitee@email.com"
+            className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm text-slate-900"
+            value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} />
+          <select className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm text-slate-900 cursor-pointer"
+            value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
+            <option value="staff">Staff</option>
+            <option value="trainer">Trainer</option>
+            <option value="branch_manager">Branch Manager</option>
+          </select>
+          <select className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm text-slate-900 cursor-pointer"
+            value={inviteForm.branch_id} onChange={(e) => setInviteForm({ ...inviteForm, branch_id: e.target.value })}>
+            <option value="">All branches (org-wide)</option>
+            {inviteBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <Button type="submit" variant="primary" className="rounded-xl h-12" loading={inviteBusy} icon={Mail}>Send invite</Button>
+        </form>
+        <p className="text-[10px] font-bold text-slate-400 mt-3 uppercase tracking-widest">Owner and admin roles cannot be invited here — backend enforces this.</p>
+      </Card>
+
+      <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white overflow-hidden">
+        <div className="px-8 py-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Invitations</h3>
+          <span className="text-[10px] font-bold text-slate-400">{invitations.length} account invite{invitations.length === 1 ? "" : "s"}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-100/50">
+                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Email</th>
+                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Role</th>
+                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Expires</th>
+                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {invitations.length === 0 && <tr><td colSpan={5} className="px-8 py-10 text-center text-sm text-slate-400">No staff invitations yet.</td></tr>}
+              {invitations.map((inv) => {
+                const s = statusOf(inv);
+                return <tr key={inv.id} className="hover:bg-slate-50/50">
+                  <td className="px-8 py-4 text-sm font-bold text-slate-900">{inv.invite_email || "—"}</td>
+                  <td className="px-8 py-4"><span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-600 border border-indigo-100">{inv.invite_role}</span></td>
+                  <td className="px-8 py-4"><span className={`inline-flex px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${statusClass(s)}`}>{s}</span></td>
+                  <td className="px-8 py-4 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString()}</td>
+                  <td className="px-8 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {s === "Pending" && <>
+                        <button onClick={() => handleResendInvite(inv.id)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-100"><RefreshCw className="h-3 w-3" /> Resend</button>
+                        <button onClick={() => handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-100"><X className="h-3 w-3" /> Revoke</button>
+                      </>}
+                      {s === "Expired" && <button onClick={() => handleResendInvite(inv.id)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-100"><RefreshCw className="h-3 w-3" /> Renew</button>}
+                    </div>
+                  </td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>;
+  };
+
   const renderLogs = () => <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="flex items-center justify-between">
         <div>
@@ -600,6 +793,7 @@ const Admin = () => {
             {[
     { id: "dashboard", icon: BarChart3, label: "Board" },
     { id: "users", icon: Users, label: "Users" },
+    { id: "invites", icon: Mail, label: "Invites" },
     ...can("settings.gym") ? [{ id: "gym", icon: Building2, label: "Gym" }] : [],
     { id: "logs", icon: ActivityIcon, label: "Logs" }
   ].map((tab) => <button
@@ -615,6 +809,7 @@ const Admin = () => {
 
         {activeTab === "dashboard" && renderDashboard()}
         {activeTab === "users" && renderUserManagement()}
+        {activeTab === "invites" && renderInvitations()}
         {activeTab === "gym" && can("settings.gym") && renderGym()}
         {activeTab === "logs" && renderLogs()}
       </div>

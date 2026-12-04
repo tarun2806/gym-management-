@@ -46,7 +46,8 @@ public class DashboardController {
         com.gympro.api.model.OrganizationMembership m = orgContext.requireRole(orgId,
                 "platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer");
         String branch = orgContext.readBranchScope(m);
-        LocalDate today = LocalDate.now();
+        var orgZone = orgContext.orgZone(orgId);
+        LocalDate today = LocalDate.now(orgZone);
         LocalDateTime dayStart = today.atStartOfDay();
         LocalDateTime dayEnd = today.plusDays(1).atStartOfDay();
 
@@ -77,6 +78,21 @@ public class DashboardController {
             equipment = equipmentRepository.findByOrganizationId(orgId).size();
         }
 
+        // Membership expiry visibility — active members expiring within 30
+        // days and members whose expiry date has already passed.
+        LocalDate expiryHorizon = today.plusDays(30);
+        long expiredMembers = (branch != null
+                ? memberRepository.findByOrganizationIdAndBranchIdAndExpiryDateBefore(orgId, branch, today)
+                : memberRepository.findByOrganizationIdAndExpiryDateBefore(orgId, today)).size();
+        var activeRows = branch != null
+                ? memberRepository.findByOrganizationIdAndBranchIdAndStatus(orgId, branch, "Active")
+                : memberRepository.findByOrganizationIdAndStatus(orgId, "Active");
+        long expiringSoon = activeRows.stream()
+                .filter(mm -> mm.getExpiryDate() != null
+                        && mm.getExpiryDate().isAfter(today)
+                        && !mm.getExpiryDate().isAfter(expiryHorizon))
+                .count();
+
         java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("total_members", totalMembers);
         out.put("active_members", activeMembers);
@@ -84,6 +100,8 @@ public class DashboardController {
         out.put("classes", classes);
         out.put("attendance_today", attendanceToday);
         out.put("equipment", equipment);
+        out.put("expired_members", expiredMembers);
+        out.put("expiring_soon", expiringSoon);
         // Revenue is finance data — owner/admin only, matching the
         // payments/payroll/expenses endpoints.
         if (java.util.Arrays.asList(OrgContextService.FINANCE_ROLES).contains(m.getRole())) {
@@ -101,6 +119,8 @@ public class DashboardController {
                     .map(p -> p.getAmount() != null ? p.getAmount() : java.math.BigDecimal.ZERO)
                     .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
             out.put("monthly_revenue", monthRevenue);
+            out.put("pending_payments", payments.stream()
+                    .filter(p -> "pending".equals(p.getStatus())).count());
         }
         return out;
     }

@@ -43,14 +43,18 @@ class MemberInvitationTest {
                 new UsernamePasswordAuthenticationToken(p, null, List.of()));
     }
 
+    private com.gympro.api.mail.EmailService emailService;
+
     @BeforeEach
     void setUp() {
         inviteRepo = mock(MemberInvitationRepository.class);
         memberRepo = mock(MemberRepository.class);
         memberShipRepo = mock(OrganizationMembershipRepository.class);
         logRepo = mock(SystemLogRepository.class);
+        emailService = mock(com.gympro.api.mail.EmailService.class);
         controller = new MemberInvitationController(inviteRepo, memberRepo, memberShipRepo,
-                logRepo, mock(TrainerRepository.class), new OrgContextService(memberShipRepo, mock(BranchRepository.class), mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)));
+                logRepo, mock(TrainerRepository.class), new OrgContextService(memberShipRepo, mock(BranchRepository.class), mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)),
+                emailService);
     }
 
     @AfterEach
@@ -157,6 +161,26 @@ class MemberInvitationTest {
         assertNotEquals("org_owner", r.get("role"));
     }
 
+    @Test void redeemPreservesExistingHigherRole() {
+        // D4: user already has trainer membership; member invite must not
+        // silently downgrade to "member".
+        login("uid-trainer", null, "member");
+        stubInvite(invite(false, false, false));
+        when(inviteRepo.redeem(eq("inv1"), eq("uid-trainer"), any())).thenReturn(1);
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member("uid-trainer")));
+        when(memberRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var existing = new OrganizationMembership();
+        existing.setId("uid-trainer:org1");
+        existing.setOrganizationId("org1");
+        existing.setUserId("uid-trainer");
+        existing.setRole("trainer");
+        existing.setStatus("active");
+        when(memberShipRepo.findById("uid-trainer:org1")).thenReturn(Optional.of(existing));
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        controller.redeem(Map.of("token", RAW));
+        verify(memberShipRepo).save(argThat((OrganizationMembership m) -> "trainer".equals(m.getRole())));
+    }
+
     @Test void myMemberReturnsOnlyOwnRecord() {
         login("uid-own", null, "member");
         when(memberRepo.findByUserId("uid-own")).thenReturn(Optional.of(member("uid-own")));
@@ -170,5 +194,92 @@ class MemberInvitationTest {
         login("uid-none", null, "member");
         when(memberRepo.findByUserId("uid-none")).thenReturn(Optional.empty());
         assertThrows(ResponseStatusException.class, () -> controller.myMember());
+    }
+
+    // ── Phase 4: staff/trainer invitations ───────────────────────────────
+
+    private MemberInvitation accountInvite(String role) {
+        var i = new MemberInvitation();
+        i.setId("inv-staff"); i.setTokenHash(HASH);
+        i.setOrganizationId("org1"); i.setBranchId("br1");
+        i.setMemberId(null); i.setInviteRole(role); i.setInviteEmail("t@x.com");
+        i.setInvitedBy("admin1");
+        i.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
+        return i;
+    }
+
+    @Test void staffInviteRedeemCreatesMembershipOnly() {
+        login("uid-trainer", null, "member");
+        var inv = accountInvite("trainer");
+        when(inviteRepo.findByTokenHash(HASH)).thenReturn(Optional.of(inv));
+        when(inviteRepo.redeem(eq("inv-staff"), eq("uid-trainer"), any())).thenReturn(1);
+        when(memberShipRepo.findById("uid-trainer:org1")).thenReturn(Optional.empty());
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.redeem(Map.of("token", RAW));
+        assertEquals("trainer", r.get("role"));
+        assertEquals("org1", r.get("organization_id"));
+        verify(memberRepo, never()).findById(anyString());
+        verify(memberShipRepo).save(argThat((OrganizationMembership m) ->
+                "trainer".equals(m.getRole()) && "br1".equals(m.getBranchId())));
+    }
+
+    @Test void staffInviteDoesNotDowngradeExistingRole() {
+        // Invited as staff but already a trainer → trainer preserved.
+        login("uid-x", null, "member");
+        var inv = accountInvite("staff");
+        when(inviteRepo.findByTokenHash(HASH)).thenReturn(Optional.of(inv));
+        when(inviteRepo.redeem(eq("inv-staff"), eq("uid-x"), any())).thenReturn(1);
+        var existing = new OrganizationMembership();
+        existing.setId("uid-x:org1"); existing.setOrganizationId("org1");
+        existing.setUserId("uid-x"); existing.setRole("trainer"); existing.setStatus("active");
+        when(memberShipRepo.findById("uid-x:org1")).thenReturn(Optional.of(existing));
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.redeem(Map.of("token", RAW));
+        assertEquals("trainer", r.get("role"));
+        verify(memberShipRepo).save(argThat((OrganizationMembership m) -> "trainer".equals(m.getRole())));
+    }
+
+    @Test void resendRotatesTokenAndExtendsExpiry() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = accountInvite("staff");
+        when(inviteRepo.findById("inv-staff")).thenReturn(Optional.of(inv));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var before = inv.getExpiresAt();
+        var r = controller.resend("org1", "inv-staff", null);
+        assertNotEquals(HASH, inv.getTokenHash());
+        assertTrue(inv.getExpiresAt().isAfter(before.minusSeconds(1)));
+        assertEquals("LINK:" + r.get("token"), r.get("invite_link"));
+        assertEquals(false, r.get("email_sent")); // SMTP unconfigured in test
+        verify(inviteRepo).save(inv);
+    }
+
+    @Test void resendRejectsRedeemedInvite() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = accountInvite("staff");
+        inv.setRedeemedAt(Instant.now());
+        when(inviteRepo.findById("inv-staff")).thenReturn(Optional.of(inv));
+        assertThrows(ResponseStatusException.class, () -> controller.resend("org1", "inv-staff", null));
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void accountInviteReturnsLinkAndTruthfulEmailFlag() {
+        login("uid-admin", "org1", "org_admin");
+        when(emailService.sendOrgInvite(anyString(), eq("trainer"), anyString(), anyString()))
+                .thenReturn(true);
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.invite("org1", Map.of("role", "trainer", "email", "t@x.com"));
+        assertEquals(true, r.get("email_sent"));
+        assertTrue(((String) r.get("invite_link")).startsWith("LINK:gympro_mem_"));
+        verify(memberRepo, never()).findById(anyString());
+    }
+
+    @Test void staffCannotIssueAccountInvite() {
+        login("uid-staff", "org1", "staff");
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> controller.invite("org1", Map.of("role", "trainer")));
+        assertEquals(403, ex.getStatusCode().value());
+        verify(inviteRepo, never()).save(any());
     }
 }

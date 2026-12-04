@@ -13,4 +13,5 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     Page<Payment> findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(String organizationId, String branchId, Pageable pageable);
     Page<Payment> findByMemberIdOrderByCreatedAtDesc(String memberId, Pageable pageable);
     Optional<Payment> findByRazorpayPaymentId(String razorpayPaymentId);
+    Optional<Payment> findByOrganizationIdAndIdempotencyKey(String organizationId, String idempotencyKey);
 }

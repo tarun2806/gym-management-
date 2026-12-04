@@ -17,9 +17,12 @@ const Payments = () => {
     member_id: "",
     amount: "",
     type: "membership",
-    status: "completed"
+    status: "completed",
+    payment_method: "cash",
+    transaction_ref: ""
   });
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [paymentIdemKey, setPaymentIdemKey] = useState("");
   useEffect(() => {
     if (orgLoading) return;
     let cancelled = false;
@@ -72,10 +75,13 @@ const Payments = () => {
         amount: parseFloat(newPayment.amount),
         type: newPayment.type,
         status: newPayment.status,
+        payment_method: newPayment.payment_method,
+        transaction_ref: newPayment.transaction_ref || undefined,
+        idempotency_key: paymentIdemKey || undefined,
         member: member ? { name: member.name, membership_type: member.membership_type } : void 0
       });
       setShowAddModal(false);
-      setNewPayment({ member_id: "", amount: "", type: "membership", status: "completed" });
+      setNewPayment({ member_id: "", amount: "", type: "membership", status: "completed", payment_method: "cash", transaction_ref: "" });
       fetchPayments();
     } catch (err) {
       alert(`Failed to record payment: ${err.message}`);
@@ -105,7 +111,7 @@ const Payments = () => {
         </div>
         <div className="flex gap-4">
           <Button variant="outline" className="rounded-xl px-6 h-12" icon={Download}>Export</Button>
-          <Button variant="primary" className="rounded-xl px-6 h-12" icon={Plus} onClick={() => setShowAddModal(true)}>Record Payment</Button>
+          <Button variant="primary" className="rounded-xl px-6 h-12" icon={Plus} onClick={() => { setPaymentIdemKey(crypto.randomUUID()); setShowAddModal(true); }}>Record Payment</Button>
         </div>
       </div>
 
@@ -164,6 +170,7 @@ const Payments = () => {
                     <div className="flex items-center gap-2">
                       <CreditCard className="h-3 w-3 text-slate-400" />
                       <span className="text-xs font-bold text-slate-600 capitalize">{p.type}</span>
+                      {p.payment_method && <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">· {p.payment_method.replace("_", " ")}</span>}
                     </div>
                   </td>
                   <td className="px-8 py-6 text-center">
@@ -233,6 +240,34 @@ const Payments = () => {
                     <option value="trainer">Trainer Fee</option>
                     <option value="other">Other</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Payment Method</label>
+                  <select
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
+    value={newPayment.payment_method}
+    onChange={(e) => setNewPayment({ ...newPayment, payment_method: e.target.value })}
+  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="card">Card</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="online">Online</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Transaction Ref (optional)</label>
+                  <input
+    type="text"
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
+    placeholder="UTR / receipt no."
+    value={newPayment.transaction_ref}
+    onChange={(e) => setNewPayment({ ...newPayment, transaction_ref: e.target.value })}
+  />
                 </div>
               </div>
 

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+
+const inviteParams = () => new URLSearchParams(window.location.hash.split("?")[1] || "");
 import { ShieldCheck, CalendarCheck2, Users2, Wallet  , Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { api } from "../../lib/api";
@@ -27,12 +29,12 @@ const passwordStrength = (value) => {
   return { score, label: value ? labels[score] : "" };
 };
 const Login = () => {
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(() => inviteParams().get("mode") === "member" ? "member" : "login");
   const [ownerStep, setOwnerStep] = useState("key");
   const [ownerForm, setOwnerForm] = useState({ key: "", org_name: "", branch_name: "", gym_name: "", address: "", phone: "" });
   const [ownerError, setOwnerError] = useState("");
   const [ownerDone, setOwnerDone] = useState(false);
-  const [memberToken, setMemberToken] = useState("");
+  const [memberToken, setMemberToken] = useState(() => inviteParams().get("token") || "");
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState("");
   const [memberDone, setMemberDone] = useState(false);

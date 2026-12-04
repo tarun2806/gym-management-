@@ -39,7 +39,16 @@ const validatePlan = (input) => {
   if (features.length === 0) {
     return { ok: false, error: "Add at least one feature." };
   }
-  return { ok: true, value: { name, price, duration: input.duration, features } };
+  const currency = ["INR", "USD", "EUR", "GBP"].includes(input.currency) ? input.currency : "INR";
+  const billingType = ["one_time", "recurring"].includes(input.billing_type) ? input.billing_type : "one_time";
+  return {
+    ok: true,
+    value: {
+      name, price, duration: input.duration, features,
+      description: (input.description || "").trim(),
+      currency, billing_type: billingType
+    }
+  };
 };
 export {
   DEFAULT_PLANS,

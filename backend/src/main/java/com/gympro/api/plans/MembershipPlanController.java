@@ -43,6 +43,9 @@ public class MembershipPlanController {
         p.setPrice(price(body));
         p.setDuration(str(body, "duration"));
         p.setFeatures(str(body, "features"));
+        p.setDescription(str(body, "description"));
+        p.setCurrency(strOr(body, "currency", "INR"));
+        p.setBillingType(strOr(body, "billing_type", "one_time"));
         p.setStatus(strOr(body, "status", "active"));
         p.setCreatedAt(Instant.now());
         if (p.getName() == null || p.getName().isBlank() || p.getPrice() == null) {
@@ -63,6 +66,9 @@ public class MembershipPlanController {
         if (body.containsKey("price")) p.setPrice(price(body));
         if (body.containsKey("duration")) p.setDuration(str(body, "duration"));
         if (body.containsKey("features")) p.setFeatures(str(body, "features"));
+        if (body.containsKey("description")) p.setDescription(str(body, "description"));
+        if (body.containsKey("currency")) p.setCurrency(str(body, "currency"));
+        if (body.containsKey("billing_type")) p.setBillingType(str(body, "billing_type"));
         if (body.containsKey("status")) p.setStatus(str(body, "status"));
         return planRepository.save(p);
     }

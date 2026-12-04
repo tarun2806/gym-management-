@@ -11,9 +11,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Resolves the caller's org/branch context from the X-Org-Id / X-Branch-Id
@@ -49,14 +53,39 @@ public class OrgContextService {
         return p;
     }
 
-    /** Active membership for the requested org, or 403. */
+    /** Deterministic role precedence when a user holds multiple memberships in one org. */
+    private static final Map<String, Integer> ROLE_RANK = Map.of(
+            "platform_admin", 0, "org_owner", 1, "org_admin", 2, "branch_manager", 3,
+            "staff", 4, "trainer", 5, "member", 6);
+
+    /**
+     * Active membership for the requested org, or 403.
+     * When the user holds several active memberships in the same org (e.g. staff
+     * on branch A and trainer on branch B), resolution is deterministic:
+     *  1. membership whose branch matches the X-Branch-Id header
+     *  2. org-wide membership (null branch)
+     *  3. highest-privilege role, then branch id for stability
+     */
     public OrganizationMembership requireMembership(String orgId) {
         AppUserPrincipal p = principal();
+        String branchHeader = currentBranchHeader();
         return p.memberships().stream()
                 .filter(m -> m.organizationId().equals(orgId) && "active".equals(m.status()))
-                .findFirst()
+                .min(Comparator
+                        .comparingInt((AppUserPrincipal.OrgMembershipView m) ->
+                                branchHeader != null && branchHeader.equals(m.branchId()) ? 0 : 1)
+                        .thenComparingInt(m -> m.branchId() == null ? 0 : 1)
+                        .thenComparingInt(m -> ROLE_RANK.getOrDefault(m.role(), 99))
+                        .thenComparing(m -> m.branchId() == null ? "" : m.branchId()))
                 .map(m -> toEntity(m, orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Not a member of this organization"));
+    }
+
+    private String currentBranchHeader() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            return attrs.getRequest().getHeader("X-Branch-Id");
+        }
+        return null;
     }
 
     /** Roles allowed to read organization-wide management data. */
@@ -192,6 +221,25 @@ public class OrgContextService {
     public boolean canSeeBranch(OrganizationMembership m, String entityBranchId) {
         return m.getBranchId() == null
                 || (entityBranchId != null && entityBranchId.equals(m.getBranchId()));
+    }
+
+    /**
+     * Organization-local timezone for date boundaries (attendance "today",
+     * dashboard daily totals, expiry math). Falls back to Asia/Kolkata —
+     * the documented default — when unset or invalid.
+     */
+    public java.time.ZoneId orgZone(String orgId) {
+        return organizationRepository.findById(orgId)
+                .map(o -> {
+                    try {
+                        return java.time.ZoneId.of(
+                                o.getTimezone() != null && !o.getTimezone().isBlank()
+                                        ? o.getTimezone() : "Asia/Kolkata");
+                    } catch (java.time.DateTimeException e) {
+                        return java.time.ZoneId.of("Asia/Kolkata");
+                    }
+                })
+                .orElse(java.time.ZoneId.of("Asia/Kolkata"));
     }
 
     private OrganizationMembership toEntity(AppUserPrincipal.OrgMembershipView v, String orgId) {

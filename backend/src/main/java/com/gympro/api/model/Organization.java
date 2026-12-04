@@ -28,6 +28,9 @@ public class Organization {
     @Column(name = "subscription_tier", nullable = false, length = 20)
     private String subscriptionTier = "free";
 
+    @Column(length = 64)
+    private String timezone = "Asia/Kolkata";
+
     @Column(name = "max_branches")
     private Integer maxBranches;
 

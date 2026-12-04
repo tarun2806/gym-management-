@@ -10,7 +10,10 @@ public class MemberInvitation {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64) private String tokenHash;
     @Column(name = "organization_id", nullable = false) private String organizationId;
     @Column(name = "branch_id") private String branchId;
-    @Column(name = "member_id", nullable = false) private String memberId;
+    @Column(name = "member_id") private String memberId;
+    /** Org role granted on redeem: member (links Member record) or staff/trainer/branch_manager. */
+    @Column(name = "invite_role", nullable = false, length = 30) private String inviteRole = "member";
+    @Column(name = "invite_email", length = 190) private String inviteEmail;
     @Column(name = "invited_by", nullable = false) private String invitedBy;
     @Column(name = "expires_at", nullable = false) private Instant expiresAt;
     @Column(name = "redeemed_by") private String redeemedBy;
@@ -23,6 +26,8 @@ public class MemberInvitation {
     public String getOrganizationId() { return organizationId; } public void setOrganizationId(String v) { organizationId = v; }
     public String getBranchId() { return branchId; } public void setBranchId(String v) { branchId = v; }
     public String getMemberId() { return memberId; } public void setMemberId(String v) { memberId = v; }
+    public String getInviteRole() { return inviteRole; } public void setInviteRole(String v) { inviteRole = v; }
+    public String getInviteEmail() { return inviteEmail; } public void setInviteEmail(String v) { inviteEmail = v; }
     public String getInvitedBy() { return invitedBy; } public void setInvitedBy(String v) { invitedBy = v; }
     public Instant getExpiresAt() { return expiresAt; } public void setExpiresAt(Instant v) { expiresAt = v; }
     public String getRedeemedBy() { return redeemedBy; } public void setRedeemedBy(String v) { redeemedBy = v; }

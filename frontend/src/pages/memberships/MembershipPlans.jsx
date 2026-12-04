@@ -35,7 +35,10 @@ const MembershipPlans = () => {
     price: "",
     duration: "1 month",
     features: [""],
-    status: "active"
+    status: "active",
+    description: "",
+    currency: "INR",
+    billing_type: "one_time"
   });
   useEffect(() => {
     fetchPlans();
@@ -103,7 +106,7 @@ const MembershipPlans = () => {
         }
       });
       setShowAddModal(false);
-      setNewPlan({ name: "", price: "", duration: "1 month", features: [""], status: "active" });
+      setNewPlan({ name: "", price: "", duration: "1 month", features: [""], status: "active", description: "", currency: "INR", billing_type: "one_time" });
       fetchPlans();
       notify("Plan created", "success");
     } catch (error) {
@@ -353,6 +356,42 @@ const MembershipPlans = () => {
                                 </div>
                             </div>
 
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Description</label>
+                                <input
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
+    placeholder="What this plan includes"
+    value={newPlan.description}
+    onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })}
+  />
+                            </div>
+                            <div className="grid grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Currency</label>
+                                    <select
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
+    value={newPlan.currency}
+    onChange={(e) => setNewPlan({ ...newPlan, currency: e.target.value })}
+  >
+                                        <option value="INR">INR (₹)</option>
+                                        <option value="USD">USD ($)</option>
+                                        <option value="EUR">EUR (€)</option>
+                                        <option value="GBP">GBP (£)</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Billing Type</label>
+                                    <select
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
+    value={newPlan.billing_type}
+    onChange={(e) => setNewPlan({ ...newPlan, billing_type: e.target.value })}
+  >
+                                        <option value="one_time">One-time</option>
+                                        <option value="recurring">Recurring</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <div className="space-y-3">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Features</label>
                                 {newPlan.features.map((feature, idx) => <div key={idx} className="flex gap-2">
@@ -444,6 +483,41 @@ const MembershipPlans = () => {
   >
                                         <option value="active">Active</option>
                                         <option value="inactive">Inactive</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Description</label>
+                                <input
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
+    value={editPlan.description || ""}
+    onChange={(e) => setEditPlan({ ...editPlan, description: e.target.value })}
+  />
+                            </div>
+                            <div className="grid grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Currency</label>
+                                    <select
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
+    value={editPlan.currency || "INR"}
+    onChange={(e) => setEditPlan({ ...editPlan, currency: e.target.value })}
+  >
+                                        <option value="INR">INR (₹)</option>
+                                        <option value="USD">USD ($)</option>
+                                        <option value="EUR">EUR (€)</option>
+                                        <option value="GBP">GBP (£)</option>
+                                    </select>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Billing Type</label>
+                                    <select
+    className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
+    value={editPlan.billing_type || "one_time"}
+    onChange={(e) => setEditPlan({ ...editPlan, billing_type: e.target.value })}
+  >
+                                        <option value="one_time">One-time</option>
+                                        <option value="recurring">Recurring</option>
                                     </select>
                                 </div>
                             </div>

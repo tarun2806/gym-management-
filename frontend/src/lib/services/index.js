@@ -169,6 +169,16 @@ const memberInviteService = {
   revoke: (scope, id) => api(`/api/member-invitations/${id}/revoke`, {
     method: "POST",
     scope: toScope(scope)
+  }),
+  createAccount: (scope, data) => api("/api/member-invitations", {
+    method: "POST",
+    scope: toScope(scope),
+    body: data
+  }),
+  resend: (scope, id) => api(`/api/member-invitations/${id}/resend`, {
+    method: "POST",
+    scope: toScope(scope),
+    body: {}
   })
 };
 const subscriptionService = {

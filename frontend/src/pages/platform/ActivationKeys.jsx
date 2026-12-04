@@ -64,7 +64,7 @@ export default function ActivationKeys() {
                   <td className="px-4 py-3 font-semibold">{k.label || "—"}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500"}`}>{status}</span></td>
                   <td className="px-4 py-3 text-slate-500">{k.expires_at?.slice(0, 10)}</td>
-                  <td className="px-4 py-3 text-slate-500">{k.redeemed_at?.slice(0, 10) || "—"}</td>
+                  <td className="px-4 py-3 text-slate-500">{k.redeemed_at ? <>{k.redeemed_at.slice(0, 10)}<div className="text-xs text-slate-400">{k.redeemed_by}</div></> : "—"}</td>
                   <td className="px-4 py-3">{status === "Active" && <button onClick={() => revoke(k.id)} className="rounded-lg border border-red-200 px-3 py-1 text-xs font-bold text-red-600 hover:bg-red-50">Revoke</button>}</td>
                 </tr>
               );

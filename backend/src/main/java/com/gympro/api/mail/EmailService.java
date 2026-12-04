@@ -26,12 +26,20 @@ public class EmailService {
         this.configured = username != null && !username.isBlank();
     }
 
-    /** Member invitation: raw token shown once, only hash is stored. */
-    public void sendMemberInvite(String toEmail, String memberName, String token) {
+    public boolean isConfigured() { return configured; }
+
+    /**
+     * Member invitation email. Returns true only when the provider accepted
+     * the message; false when SMTP is unconfigured or delivery failed — callers
+     * must surface that truthfully and still offer the copy-link flow.
+     * Raw invitation tokens are never written to logs.
+     */
+    public boolean sendMemberInvite(String toEmail, String memberName, String token, String inviteId) {
         if (!configured) {
-            log.info("[mail:dev] invite to {} token={}", toEmail, token);
-            return;
+            log.info("[mail:dev] member invite {} to {} suppressed — SMTP not configured", inviteId, toEmail);
+            return false;
         }
+        String inviteUrl = inviteLink(token);
         try {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setFrom(from);
@@ -39,15 +47,50 @@ public class EmailService {
             msg.setSubject("You're invited to join your gym on GymPro");
             msg.setText("Hi " + (memberName != null && !memberName.isBlank() ? memberName : "there") + ",\n\n"
                     + "You've been invited to join your gym on GymPro.\n\n"
-                    + "1. Open " + baseUrl + "/#/login\n"
-                    + "2. Choose \"Join a Gym\" / member sign-in and create your account\n"
-                    + "3. Paste this invitation token when asked:\n\n"
-                    + "   " + token + "\n\n"
-                    + "The token expires in 7 days and can only be used once.\n\n"
+                    + "1. Open the invitation link below\n"
+                    + "2. Sign in or create your account\n"
+                    + "3. Accept the invitation to link your member profile\n\n"
+                    + "Invitation link:\n" + inviteUrl + "\n\n"
+                    + "The invitation expires in 7 days and can only be used once.\n\n"
                     + "— GymPro");
             mailSender.send(msg);
+            return true;
         } catch (Exception e) {
-            log.warn("Failed to send invite email to {}: {}", toEmail, e.getMessage());
+            log.warn("Failed to send invite email to {} (invite {}): {}", toEmail, inviteId, e.getMessage());
+            return false;
         }
+    }
+
+    /** Staff/trainer invitation email — same truthful-delivery contract. */
+    public boolean sendOrgInvite(String toEmail, String roleLabel, String token, String inviteId) {
+        if (!configured) {
+            log.info("[mail:dev] org invite {} to {} suppressed — SMTP not configured", inviteId, toEmail);
+            return false;
+        }
+        String inviteUrl = inviteLink(token);
+        try {
+            SimpleMailMessage msg = new SimpleMailMessage();
+            msg.setFrom(from);
+            msg.setTo(toEmail);
+            msg.setSubject("You've been invited to join a gym team on GymPro");
+            msg.setText("Hello,\n\n"
+                    + "You've been invited to join a gym team on GymPro as " + roleLabel + ".\n\n"
+                    + "1. Open the invitation link below\n"
+                    + "2. Sign in or create your account\n"
+                    + "3. Accept the invitation to activate your access\n\n"
+                    + "Invitation link:\n" + inviteUrl + "\n\n"
+                    + "The invitation expires in 7 days and can only be used once.\n\n"
+                    + "— GymPro");
+            mailSender.send(msg);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to send org invite email to {} (invite {}): {}", toEmail, inviteId, e.getMessage());
+            return false;
+        }
+    }
+
+    /** Copyable invitation link — token rides in the URL fragment path. */
+    public String inviteLink(String token) {
+        return baseUrl + "/#/login?mode=member&token=" + token;
     }
 }

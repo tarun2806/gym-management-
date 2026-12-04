@@ -41,7 +41,7 @@ public class AttendanceController {
                                  @RequestParam(required = false) String date) {
         OrganizationMembership m = orgContext.requireOps(orgId);
         String branch = orgContext.readBranchScope(m);
-        LocalDate d = date != null ? LocalDate.parse(date) : LocalDate.now();
+        LocalDate d = date != null ? LocalDate.parse(date) : LocalDate.now(orgContext.orgZone(orgId));
         List<Attendance> rows = attendanceRepository.findInRange(orgId,
                 d.atStartOfDay(), d.plusDays(1).atStartOfDay());
         return branch != null ? rows.stream()
@@ -74,10 +74,13 @@ public class AttendanceController {
         Member member = memberRepository.findById(memberId)
                 .filter(mm -> mm.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found"));
+        if (member.getStatus() != null && !"Active".equalsIgnoreCase(member.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Member is not active");
+        }
 
         boolean alreadyOpen = attendanceRepository
                 .findFirstByOrganizationIdAndMemberIdAndCheckOutIsNullOrderByCheckInDesc(orgId, memberId)
-                .map(a -> a.getCheckIn().toLocalDate().equals(LocalDate.now()))
+                .map(a -> a.getCheckIn().toLocalDate().equals(LocalDate.now(orgContext.orgZone(orgId))))
                 .orElse(false);
         if (alreadyOpen) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Member already checked in today");
@@ -88,7 +91,7 @@ public class AttendanceController {
         a.setOrganizationId(orgId);
         a.setBranchId(orgContext.resolveBranchId(orgId, m, body.get("branch_id")));
         a.setMemberId(memberId);
-        a.setCheckIn(LocalDateTime.now());
+        a.setCheckIn(LocalDateTime.now(orgContext.orgZone(orgId)));
         a.setStatus("present");
         // Denormalized display fields — avoids N+1 member lookups on read.
         a.setMemberName(member.getName());
@@ -109,7 +112,7 @@ public class AttendanceController {
         if (a.getCheckOut() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already checked out");
         }
-        a.setCheckOut(LocalDateTime.now());
+        a.setCheckOut(LocalDateTime.now(orgContext.orgZone(orgId)));
         return attendanceRepository.save(a);
     }
 }

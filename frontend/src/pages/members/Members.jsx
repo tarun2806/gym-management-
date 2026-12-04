@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { UserPlus, Download  , Edit, Trash2, Eye, Phone, X, Mail, Shield, ShieldCheck, Filter, MailPlus, Copy, Check, Ban } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberService, memberInviteService } from "../../lib/services";
+import { api } from "../../lib/api";
 import { Button, SearchInput, Card } from "../../components/ui";
 const Members = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -14,6 +15,8 @@ const Members = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
+  const [memberSubs, setMemberSubs] = useState([]);
+  const [subsLoading, setSubsLoading] = useState(false);
   const [newMember, setNewMember] = useState({
     name: "",
     email: "",
@@ -71,7 +74,7 @@ const Members = () => {
   };
   const copyToken = async () => {
     try {
-      await navigator.clipboard.writeText(issuedInvite.token);
+      await navigator.clipboard.writeText(issuedInvite.invite_link || issuedInvite.token);
       setCopied(true);
     } catch {
       setInviteError("Could not copy — select and copy the token manually.");
@@ -161,6 +164,12 @@ const Members = () => {
   const openViewModal = (member) => {
     setSelectedMember(member);
     setShowViewModal(true);
+    setSubsLoading(true);
+    setMemberSubs([]);
+    api(`/api/members/subscriptions?member_id=${member.id}`, { scope: { orgId } })
+      .then(setMemberSubs)
+      .catch(() => setMemberSubs([]))
+      .finally(() => setSubsLoading(false));
   };
   const filteredMembers = members.filter((member) => {
     const matchesSearch = member.name.toLowerCase().includes(searchTerm.toLowerCase()) || member.email && member.email.toLowerCase().includes(searchTerm.toLowerCase());
@@ -587,6 +596,26 @@ const Members = () => {
                 </div>
               </div>
 
+              <div className="mt-8 pt-6 border-t border-slate-50">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Subscription History</p>
+                {subsLoading ? <p className="text-xs text-slate-400 font-bold">Loading…</p>
+                  : memberSubs.length === 0 ? <p className="text-xs text-slate-400 font-bold">No subscription records yet.</p>
+                  : <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {memberSubs.map((s) => <div key={s.id} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+                      <div>
+                        <p className="text-xs font-black text-slate-900">{s.plan_name || s.plan_id || "Plan"}</p>
+                        <p className="text-[10px] font-bold text-slate-400">
+                          {s.start_date ? new Date(s.start_date).toLocaleDateString() : "—"} → {s.end_date ? new Date(s.end_date).toLocaleDateString() : "—"}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs font-black text-slate-900">{s.currency || "INR"} {s.price != null ? Number(s.price).toLocaleString() : "—"}</p>
+                        <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${s.status === "active" ? "bg-green-100 text-green-700" : s.status === "cancelled" ? "bg-red-100 text-red-600" : "bg-slate-200 text-slate-500"}`}>{s.status}</span>
+                      </div>
+                    </div>)}
+                  </div>}
+              </div>
+
               <div className="mt-8 pt-6 border-t border-slate-50 flex gap-3">
                 <Button variant="outline" className="flex-1 rounded-xl py-3 text-sm h-10" onClick={() => setShowViewModal(false)}>Close</Button>
                 <Button variant="primary" className="flex-1 rounded-xl py-3 bg-slate-900 border-0 text-sm h-10" onClick={() => {
@@ -607,18 +636,19 @@ const Members = () => {
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Invitation Created</h2>
-                  <p className="text-slate-500 mt-1 text-sm">Share this token with <span className="font-bold">{issuedInvite.memberName}</span>. It is shown only once.</p>
+                  <p className="text-slate-500 mt-1 text-sm">Share this invitation with <span className="font-bold">{issuedInvite.memberName}</span>. It is shown only once.</p>
+                  {issuedInvite.email_sent === false && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">Email is not configured — share the link or token manually.</p>}
                 </div>
                 <button onClick={() => setIssuedInvite(null)} className="p-2 text-slate-400 hover:text-slate-900 transition-colors">
                   <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Invitation token</p>
-                <p className="text-xs font-mono text-slate-800 break-all select-all">{issuedInvite.token}</p>
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Invitation link</p>
+                <p className="text-xs font-mono text-slate-800 break-all select-all">{issuedInvite.invite_link || issuedInvite.token}</p>
               </div>
               <p className="text-xs text-slate-500 mt-3">
-                The member enters this token in the app under <span className="font-bold">Join a Gym</span> after signing in.
+                The member opens the link (or enters the token under <span className="font-bold">Join a Gym</span>) after signing in.
                 Expires {new Date(issuedInvite.expires_at).toLocaleString()}.
               </p>
               <div className="pt-4 flex gap-3">

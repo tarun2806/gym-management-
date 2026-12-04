@@ -1,16 +1,22 @@
 package com.gympro.api.payments;
 
 import com.gympro.api.auth.OrgContextService;
+import com.gympro.api.model.Member;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.model.Payment;
+import com.gympro.api.repository.MemberRepository;
 import com.gympro.api.repository.PaymentRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,11 +32,20 @@ import java.util.UUID;
 @RequestMapping("/api/payments")
 public class PaymentController {
 
+    private static final List<String> PAYMENT_STATUSES =
+            List.of("completed", "pending", "failed", "refunded");
+    private static final List<String> PAYMENT_METHODS =
+            List.of("cash", "upi", "card", "bank_transfer", "online", "other");
+
     private final PaymentRepository paymentRepository;
+    private final MemberRepository memberRepository;
     private final OrgContextService orgContext;
 
-    public PaymentController(PaymentRepository paymentRepository, OrgContextService orgContext) {
+    public PaymentController(PaymentRepository paymentRepository,
+                             MemberRepository memberRepository,
+                             OrgContextService orgContext) {
         this.paymentRepository = paymentRepository;
+        this.memberRepository = memberRepository;
         this.orgContext = orgContext;
     }
 
@@ -58,18 +73,61 @@ public class PaymentController {
     }
 
     @PostMapping
+    @Transactional
     public Payment create(@RequestHeader("X-Org-Id") String orgId,
+                          @RequestHeader(value = "Idempotency-Key", required = false) String idemHeader,
                           @RequestBody Map<String, Object> body) {
         OrganizationMembership m = orgContext.requireRole(orgId,
                 "org_owner", "org_admin", "branch_manager", "staff");
+        String memberId = str(body, "member_id");
+        if (memberId != null && !memberId.isBlank()) {
+            memberRepository.findById(memberId)
+                    .filter(mm -> mm.getOrganizationId().equals(orgId))
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "member does not belong to this organization"));
+        }
+        String status = strOr(body, "status", "completed");
+        if (!PAYMENT_STATUSES.contains(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid payment status");
+        }
+        String method = strOr(body, "payment_method", "cash");
+        if (!PAYMENT_METHODS.contains(method)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid payment method");
+        }
+
+        // Idempotent replay: same key + same payload returns the stored
+        // payment; same key + different payload is a conflict. The unique
+        // (organization_id, idempotency_key) index makes concurrent creates
+        // safe — the loser re-reads the winner's row.
+        String idemKey = idemHeader != null && !idemHeader.isBlank()
+                ? idemHeader : str(body, "idempotency_key");
+        String requestHash = idemKey != null ? payloadHash(body) : null;
+        if (idemKey != null) {
+            var existing = paymentRepository
+                    .findByOrganizationIdAndIdempotencyKey(orgId, idemKey);
+            if (existing.isPresent()) {
+                Payment e = existing.get();
+                if (!requestHash.equals(e.getRequestHash())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "idempotency key already used with a different payload");
+                }
+                return e;
+            }
+        }
+
         Payment p = new Payment();
         p.setId(UUID.randomUUID().toString());
         p.setOrganizationId(orgId);
         p.setBranchId(orgContext.resolveBranchId(orgId, m, body.get("branch_id")));
-        p.setMemberId(str(body, "member_id"));
+        p.setMemberId(memberId);
         p.setAmount(amount(body));
         p.setType(strOr(body, "type", "membership"));
-        p.setStatus(strOr(body, "status", "completed"));
+        p.setStatus(status);
+        p.setPaymentMethod(method);
+        p.setTransactionRef(str(body, "transaction_ref"));
+        p.setRecordedBy(m.getUserId());
+        p.setIdempotencyKey(idemKey);
+        p.setRequestHash(requestHash);
         p.setNote(str(body, "note"));
         p.setPlanId(str(body, "plan_id"));
         p.setPlanName(str(body, "plan_name"));
@@ -79,7 +137,37 @@ public class PaymentController {
         if (p.getAmount() == null || p.getAmount().signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "amount must be positive");
         }
-        return paymentRepository.save(p);
+        try {
+            return paymentRepository.save(p);
+        } catch (DataIntegrityViolationException dup) {
+            if (idemKey == null) throw dup;
+            return paymentRepository
+                    .findByOrganizationIdAndIdempotencyKey(orgId, idemKey)
+                    .orElseThrow(() -> dup);
+        }
+    }
+
+    /** Stable fingerprint of the financial payload for idempotency checks. */
+    private static String payloadHash(Map<String, Object> b) {
+        String canonical = String.join("|",
+                String.valueOf(b.get("member_id")),
+                String.valueOf(b.get("amount")),
+                String.valueOf(b.get("type")),
+                String.valueOf(b.get("status")),
+                String.valueOf(b.get("payment_method")),
+                String.valueOf(b.get("transaction_ref")),
+                String.valueOf(b.get("plan_id")),
+                String.valueOf(b.get("period_start")),
+                String.valueOf(b.get("period_end")));
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(64);
+            for (byte x : d) sb.append(String.format("%02x", x));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Status transitions are restricted — members/staff cannot mark arbitrary states. */
@@ -93,7 +181,7 @@ public class PaymentController {
                 .filter(x -> orgContext.canSeeBranch(m, x.getBranchId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String status = str(body, "status");
-        if (status == null || !List.of("completed", "pending", "failed", "refunded").contains(status)) {
+        if (status == null || !PAYMENT_STATUSES.contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid status");
         }
         p.setStatus(status);

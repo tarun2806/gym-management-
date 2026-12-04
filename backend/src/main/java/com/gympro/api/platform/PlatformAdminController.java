@@ -133,9 +133,9 @@ public class PlatformAdminController {
                         "created_by", k.getCreatedBy(),
                         "created_at", k.getCreatedAt().toString(),
                         "expires_at", k.getExpiresAt().toString(),
-                        "redeemed", k.getRedeemedAt() != null,
                         "redeemed_by", k.getRedeemedBy() != null ? k.getRedeemedBy() : "",
-                        "revoked", k.getRevokedAt() != null))
+                        "redeemed_at", k.getRedeemedAt() != null ? k.getRedeemedAt().toString() : "",
+                        "revoked_at", k.getRevokedAt() != null ? k.getRevokedAt().toString() : ""))
                 .toList();
     }
 

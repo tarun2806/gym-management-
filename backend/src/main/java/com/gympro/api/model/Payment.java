@@ -52,6 +52,21 @@ public class Payment {
     @Column(name = "razorpay_payment_id", length = 100)
     private String razorpayPaymentId;
 
+    @Column(name = "payment_method", length = 30)
+    private String paymentMethod;
+
+    @Column(name = "transaction_ref", length = 100)
+    private String transactionRef;
+
+    @Column(name = "recorded_by", length = 36)
+    private String recordedBy;
+
+    @Column(name = "idempotency_key", length = 64)
+    private String idempotencyKey;
+
+    @Column(name = "request_hash", length = 64)
+    private String requestHash;
+
     @Column(name = "created_at")
     private Instant createdAt;
 }

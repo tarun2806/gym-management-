@@ -36,7 +36,10 @@ class OrgContextServiceTest {
     }
 
     @AfterEach
-    void tearDown() { SecurityContextHolder.clearContext(); }
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
 
     private OrganizationMembership membershipOf(String orgId) {
         return svc.requireMembership(orgId);
@@ -119,5 +122,30 @@ class OrgContextServiceTest {
                 () -> svc.resolveBranchId("org1", m, "branchFromOrg2"));
         assertEquals(400, ex.getStatusCode().value());
         verify(branchRepo, times(2)).findByOrganizationId("org1");
+    }
+
+    @Test
+    void multipleMembershipsSameOrg_resolvesDeterministically() {
+        // D1: user is staff on branchA and trainer on branchB in the same org.
+        var v1 = new AppUserPrincipal.OrgMembershipView("org1", "branchA", "staff", "active");
+        var v2 = new AppUserPrincipal.OrgMembershipView("org1", "branchB", "trainer", "active");
+        var p = new AppUserPrincipal("uid1", "a@b.c", List.of(v1, v2));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(p, null, List.of()));
+        // No X-Branch-Id in unit context → org-wide preferred, then role rank
+        // (staff rank 4 < trainer rank 5) → deterministic "staff".
+        var m = membershipOf("org1");
+        assertEquals("staff", m.getRole());
+    }
+
+    @Test
+    void orgWideMembershipPreferredOverBranchMembership() {
+        var v1 = new AppUserPrincipal.OrgMembershipView("org1", "branchA", "staff", "active");
+        var v2 = new AppUserPrincipal.OrgMembershipView("org1", null, "member", "active");
+        var p = new AppUserPrincipal("uid1", "a@b.c", List.of(v1, v2));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(p, null, List.of()));
+        assertNull(membershipOf("org1").getBranchId());
+        assertEquals("member", membershipOf("org1").getRole());
     }
 }

@@ -1,6 +1,7 @@
 package com.gympro.api.memberinvite;
 
 import com.gympro.api.auth.OrgContextService;
+import com.gympro.api.mail.EmailService;
 import com.gympro.api.model.*;
 import com.gympro.api.platform.PlatformAdminController;
 import com.gympro.api.repository.*;
@@ -29,19 +30,25 @@ public class MemberInvitationController {
     private final SystemLogRepository logRepo;
     private final TrainerRepository trainerRepo;
     private final OrgContextService orgContext;
+    private final EmailService emailService;
+
+    /** Roles that may be granted through an org invitation — never elevated. */
+    private static final List<String> INVITABLE_ROLES = List.of("member", "staff", "trainer", "branch_manager");
 
     public MemberInvitationController(MemberInvitationRepository inviteRepo,
                                       MemberRepository memberRepo,
                                       OrganizationMembershipRepository membershipRepo,
                                       SystemLogRepository logRepo,
                                       TrainerRepository trainerRepo,
-                                      OrgContextService orgContext) {
+                                      OrgContextService orgContext,
+                                      EmailService emailService) {
         this.inviteRepo = inviteRepo;
         this.memberRepo = memberRepo;
         this.membershipRepo = membershipRepo;
         this.logRepo = logRepo;
         this.trainerRepo = trainerRepo;
         this.orgContext = orgContext;
+        this.emailService = emailService;
     }
 
     private void audit(String orgId, String action, String detail) {
@@ -61,27 +68,65 @@ public class MemberInvitationController {
     public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId) {
         orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
         return inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId).stream()
-                .map(i -> Map.<String, Object>of(
-                        "id", i.getId(), "member_id", i.getMemberId(),
-                        "branch_id", i.getBranchId() != null ? i.getBranchId() : "",
-                        "expires_at", i.getExpiresAt().toString(),
-                        "redeemed", i.getRedeemedAt() != null,
-                        "revoked", i.getRevokedAt() != null,
-                        "created_at", i.getCreatedAt().toString()))
+                .map(i -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", i.getId());
+                    row.put("member_id", i.getMemberId() != null ? i.getMemberId() : "");
+                    row.put("invite_role", i.getInviteRole() != null ? i.getInviteRole() : "member");
+                    row.put("invite_email", i.getInviteEmail() != null ? i.getInviteEmail() : "");
+                    row.put("branch_id", i.getBranchId() != null ? i.getBranchId() : "");
+                    row.put("expires_at", i.getExpiresAt().toString());
+                    row.put("redeemed_at", i.getRedeemedAt() != null ? i.getRedeemedAt().toString() : "");
+                    row.put("revoked_at", i.getRevokedAt() != null ? i.getRevokedAt().toString() : "");
+                    row.put("created_at", i.getCreatedAt().toString());
+                    return row;
+                })
                 .toList();
     }
 
-    /** Staff-facing: issue an invitation for an existing member record. */
+    /**
+     * Staff-facing: issue an invitation. Two shapes:
+     *  - member invite: body.member_id → links a Member record (role=member)
+     *  - account invite: body.role ∈ {staff, trainer, branch_manager} + optional
+     *    branch_id/email → creates an org membership on redeem (no Member record)
+     * Returns the raw token once plus a copyable invite link and a truthful
+     * email_sent flag.
+     */
     @PostMapping("/member-invitations")
     public Map<String, Object> invite(@RequestHeader("X-Org-Id") String orgId,
                                       @RequestBody Map<String, Object> body) {
-        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
-        String memberId = String.valueOf(body.getOrDefault("member_id", ""));
-        Member m = memberRepo.findById(memberId)
-                .filter(x -> x.getOrganizationId().equals(orgId))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member not found"));
-        if (m.getUserId() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "member already linked to a user");
+        OrganizationMembership caller = orgContext.requireRole(orgId,
+                "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+        String memberId = body.get("member_id") != null ? String.valueOf(body.get("member_id")) : null;
+        String role = body.get("role") != null ? String.valueOf(body.get("role")) : "member";
+        if (!INVITABLE_ROLES.contains(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "role must be one of " + INVITABLE_ROLES);
+        }
+        // Account invites (staff/trainer/manager) are not open to plain staff.
+        if (!"member".equals(role) && "staff".equals(caller.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only owner, admin or branch manager can invite staff accounts");
+        }
+
+        Member m = null;
+        String branchId;
+        String inviteEmail = body.get("email") != null && !String.valueOf(body.get("email")).isBlank()
+                ? String.valueOf(body.get("email")).trim() : null;
+        if ("member".equals(role)) {
+            if (memberId == null || memberId.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member_id required for member invites");
+            }
+            m = memberRepo.findById(memberId)
+                    .filter(x -> x.getOrganizationId().equals(orgId))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member not found"));
+            if (m.getUserId() != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "member already linked to a user");
+            }
+            branchId = m.getBranchId();
+            if (inviteEmail == null && m.getEmail() != null) inviteEmail = m.getEmail();
+        } else {
+            branchId = orgContext.resolveBranchId(orgId, caller, body.get("branch_id"));
         }
 
         byte[] bytes = new byte[32];
@@ -92,14 +137,66 @@ public class MemberInvitationController {
         inv.setId(UUID.randomUUID().toString());
         inv.setTokenHash(PlatformAdminController.sha256(raw));
         inv.setOrganizationId(orgId);
-        inv.setBranchId(m.getBranchId());
-        inv.setMemberId(m.getId());
+        inv.setBranchId(branchId);
+        inv.setMemberId(m != null ? m.getId() : null);
+        inv.setInviteRole(role);
+        inv.setInviteEmail(inviteEmail);
         inv.setInvitedBy(orgContext.principal().uid());
         inv.setExpiresAt(Instant.now().plus(INVITE_TTL_DAYS, ChronoUnit.DAYS));
         inviteRepo.save(inv);
-        audit(orgId, "member.invite_created", "member=" + m.getId() + " invite=" + inv.getId());
-        // Raw token returned once — only hash stored.
-        return Map.of("id", inv.getId(), "token", raw, "expires_at", inv.getExpiresAt().toString());
+        audit(orgId, "member.invite_created",
+                "invite=" + inv.getId() + " role=" + role + (m != null ? " member=" + m.getId() : ""));
+
+        boolean emailSent = inviteEmail != null && !inviteEmail.isBlank() && sendInviteEmail(inv, raw, m);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", inv.getId());
+        out.put("token", raw);               // raw token returned once — only hash stored
+        out.put("invite_link", emailService.inviteLink(raw));
+        out.put("expires_at", inv.getExpiresAt().toString());
+        out.put("email_sent", emailSent);
+        return out;
+    }
+
+    private boolean sendInviteEmail(MemberInvitation inv, String raw, Member m) {
+        if ("member".equals(inv.getInviteRole()) && m != null) {
+            return emailService.sendMemberInvite(inv.getInviteEmail(), m.getName(), raw, inv.getId());
+        }
+        return emailService.sendOrgInvite(inv.getInviteEmail(), inv.getInviteRole(), raw, inv.getId());
+    }
+
+    /** Resend: rotate the token (old link dies), extend expiry, optionally email. */
+    @PostMapping("/member-invitations/{id}/resend")
+    public Map<String, Object> resend(@RequestHeader("X-Org-Id") String orgId,
+                                      @PathVariable String id,
+                                      @RequestBody(required = false) Map<String, Object> body) {
+        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager");
+        MemberInvitation inv = inviteRepo.findById(id)
+                .filter(i -> i.getOrganizationId().equals(orgId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (inv.getRedeemedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "invitation already redeemed");
+        }
+        if (inv.getRevokedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.GONE, "invitation revoked");
+        }
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String raw = "gympro_mem_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        inv.setTokenHash(PlatformAdminController.sha256(raw));
+        inv.setExpiresAt(Instant.now().plus(INVITE_TTL_DAYS, ChronoUnit.DAYS));
+        inviteRepo.save(inv);
+        audit(orgId, "member.invite_resent", "invite=" + id);
+
+        Member m = inv.getMemberId() != null ? memberRepo.findById(inv.getMemberId()).orElse(null) : null;
+        boolean emailSent = inv.getInviteEmail() != null && !inv.getInviteEmail().isBlank()
+                && sendInviteEmail(inv, raw, m);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", inv.getId());
+        out.put("token", raw);
+        out.put("invite_link", emailService.inviteLink(raw));
+        out.put("expires_at", inv.getExpiresAt().toString());
+        out.put("email_sent", emailSent);
+        return out;
     }
 
     @PostMapping("/member-invitations/{id}/revoke")
@@ -141,6 +238,38 @@ public class MemberInvitationController {
         int n = inviteRepo.redeem(inv.getId(), p.uid(), now);
         if (n == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "invitation already redeemed");
 
+        // Account invite (staff/trainer/branch_manager): membership only —
+        // no Member record involved. Never grants elevated roles.
+        if (!"member".equals(inv.getInviteRole())) {
+            if (!INVITABLE_ROLES.contains(inv.getInviteRole()) || "member".equals(inv.getInviteRole())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unsupported invitation role");
+            }
+            String mid = p.uid() + ":" + inv.getOrganizationId();
+            OrganizationMembership om = membershipRepo.findById(mid).orElseGet(() -> {
+                OrganizationMembership x = new OrganizationMembership();
+                x.setId(mid);
+                x.setOrganizationId(inv.getOrganizationId());
+                x.setUserId(p.uid());
+                x.setJoinedAt(now);
+                return x;
+            });
+            // Never downgrade an existing non-member role — invite only fills gaps.
+            if (om.getRole() == null || om.getRole().isBlank() || "member".equals(om.getRole())) {
+                om.setRole(inv.getInviteRole());
+            }
+            om.setStatus("active");
+            if (om.getBranchId() == null) om.setBranchId(inv.getBranchId());
+            membershipRepo.save(om);
+            audit(inv.getOrganizationId(), "member.invite_redeemed",
+                    "uid=" + p.uid() + " role=" + om.getRole());
+            return Map.of("organization_id", inv.getOrganizationId(),
+                    "branch_id", inv.getBranchId() != null ? inv.getBranchId() : "",
+                    "role", om.getRole());
+        }
+
+        if (inv.getMemberId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member invitation missing member record");
+        }
         Member m = memberRepo.findById(inv.getMemberId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member record missing"));
         if (m.getUserId() != null && !m.getUserId().equals(p.uid())) {
@@ -149,7 +278,8 @@ public class MemberInvitationController {
         m.setUserId(p.uid());
         memberRepo.save(m);
 
-        // Ensure an org membership exists with the member role — never elevated.
+        // Ensure an org membership exists. Never downgrade an existing
+        // higher-privilege membership — a member invite only fills the gap.
         String mid = p.uid() + ":" + inv.getOrganizationId();
         OrganizationMembership om = membershipRepo.findById(mid).orElseGet(() -> {
             OrganizationMembership x = new OrganizationMembership();
@@ -159,9 +289,13 @@ public class MemberInvitationController {
             x.setJoinedAt(now);
             return x;
         });
-        om.setRole("member");
+        if ("member".equals(om.getRole()) || om.getRole() == null || om.getRole().isBlank()) {
+            om.setRole("member");
+        }
         om.setStatus("active");
-        om.setBranchId(inv.getBranchId());
+        if (om.getBranchId() == null) {
+            om.setBranchId(inv.getBranchId());
+        }
         membershipRepo.save(om);
 
         audit(inv.getOrganizationId(), "member.invite_redeemed",

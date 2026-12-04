@@ -139,6 +139,14 @@ public class OrgController {
         o.setOwnerId(p.uid());
         o.setStatus(strOr(body, "status", "active"));
         o.setSubscriptionTier(strOr(body, "subscription_tier", "free"));
+        if (body.get("timezone") != null) {
+            try {
+                java.time.ZoneId.of(String.valueOf(body.get("timezone")));
+                o.setTimezone(String.valueOf(body.get("timezone")));
+            } catch (java.time.DateTimeException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid IANA timezone");
+            }
+        }
         o.setMaxBranches(intVal(body, "max_branches"));
         o.setMaxMembers(intVal(body, "max_members"));
         Map<String, Object> settings = new java.util.LinkedHashMap<>();
@@ -176,6 +184,15 @@ public class OrgController {
         if (body.containsKey("subscription_tier")) o.setSubscriptionTier(str(body, "subscription_tier"));
         if (body.containsKey("max_branches")) o.setMaxBranches(intVal(body, "max_branches"));
         if (body.containsKey("max_members")) o.setMaxMembers(intVal(body, "max_members"));
+        if (body.containsKey("timezone")) {
+            String tz = str(body, "timezone");
+            try {
+                java.time.ZoneId.of(tz);
+            } catch (java.time.DateTimeException | NullPointerException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid IANA timezone");
+            }
+            o.setTimezone(tz);
+        }
         if (body.containsKey("settings")) {
             try {
                 o.setSettings(objectMapper.writeValueAsString(body.get("settings")));
@@ -218,6 +235,41 @@ public class OrgController {
         branchRepository.findByOrganizationId(orgId).forEach(branchRepository::delete);
         organizationRepository.deleteById(orgId);
         return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Self-service org leave. Deactivates only THIS org's membership — the
+     * global account and other orgs are untouched. The final active owner
+     * cannot leave until ownership is transferred.
+     */
+    @PostMapping("/organizations/{orgId}/leave")
+    @Transactional
+    public Map<String, Object> leaveOrganization(@PathVariable String orgId) {
+        AppUserPrincipal p = orgContext.principal();
+        // Serialize against concurrent owner removals/transfers.
+        organizationRepository.findByIdForUpdate(orgId);
+        List<OrganizationMembership> mine = membershipRepository.findByOrganizationId(orgId).stream()
+                .filter(x -> x.getUserId().equals(p.uid()) && "active".equals(x.getStatus()))
+                .toList();
+        if (mine.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no active membership in this organization");
+        }
+        for (OrganizationMembership m : mine) {
+            if ("org_owner".equals(m.getRole())) {
+                long otherOwners = membershipRepository.findByOrganizationId(orgId).stream()
+                        .filter(x -> "org_owner".equals(x.getRole())
+                                && "active".equals(x.getStatus())
+                                && !x.getUserId().equals(p.uid()))
+                        .count();
+                if (otherOwners == 0) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Cannot leave — you are the last active owner. Transfer ownership first.");
+                }
+            }
+            m.setStatus("left");
+            membershipRepository.save(m);
+        }
+        return Map.of("organization_id", orgId, "left", true);
     }
 
     private static String str(Map<String, Object> b, String k) {
