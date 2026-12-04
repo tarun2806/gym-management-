@@ -55,12 +55,12 @@ public class PaymentController {
                               @RequestParam(defaultValue = "20") int size) {
         OrganizationMembership m = orgContext.requireFinance(orgId);
         String branch = orgContext.readBranchScope(m);
-        List<Payment> rows = paymentRepository
-                .findByOrganizationIdOrderByCreatedAtDesc(orgId,
-                        PageRequest.of(page, size, Sort.by("createdAt").descending()))
+        // Branch scoping in the query, before pagination (see AttendanceController).
+        PageRequest pr = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return (branch != null
+                ? paymentRepository.findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(orgId, branch, pr)
+                : paymentRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId, pr))
                 .getContent();
-        return branch != null ? rows.stream()
-                .filter(p -> branch.equals(p.getBranchId())).toList() : rows;
     }
 
     @GetMapping("/{id}")

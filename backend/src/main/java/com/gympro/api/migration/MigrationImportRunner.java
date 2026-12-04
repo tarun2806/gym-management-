@@ -47,6 +47,7 @@ public class MigrationImportRunner implements ApplicationRunner {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(ApplicationArguments args) throws Exception {
         File dir = new File(importDir);
         if (!dir.isDirectory()) {
@@ -96,18 +97,41 @@ public class MigrationImportRunner implements ApplicationRunner {
 
     private int importTable(TableSpec spec, JsonNode rows) {
         if (!rows.isArray() || rows.isEmpty()) return 0;
-        // Collect columns present in data, intersect with spec mapping.
+
+        // Allowlist: only columns that actually exist in the target table may
+        // appear in the INSERT. JSON keys are mapped through the spec rename
+        // table and then validated — unknown fields are skipped, never turned
+        // into SQL identifiers.
+        Set<String> allowedColumns = allowedColumns(spec.table());
+        if (allowedColumns.isEmpty()) {
+            log.warn("Skipping {} — table not found or has no columns", spec.table());
+            return 0;
+        }
+
         Set<String> jsonKeys = new LinkedHashSet<>();
         rows.forEach(r -> r.fieldNames().forEachRemaining(jsonKeys::add));
 
         List<String> cols = new ArrayList<>();
         List<String> colNames = new ArrayList<>();
+        int skipped = 0;
         for (String jk : jsonKeys) {
             String col = spec.columns().getOrDefault(jk, jk);
+            String actual = allowedColumns.stream()
+                    .filter(c -> c.equalsIgnoreCase(col))
+                    .findFirst().orElse(null);
+            if (actual == null || !actual.matches("^[A-Za-z_][A-Za-z0-9_]*$")) {
+                skipped++;
+                continue;
+            }
             cols.add(jk);
-            colNames.add(col);
+            colNames.add("`" + actual + "`");
         }
-        String sql = "INSERT IGNORE INTO " + spec.table() + " (" + String.join(",", colNames) + ") VALUES ("
+        if (skipped > 0) {
+            log.warn("{}: skipped {} unknown JSON field(s)", spec.table(), skipped);
+        }
+        if (cols.isEmpty()) return 0;
+
+        String sql = "INSERT IGNORE INTO `" + spec.table() + "` (" + String.join(",", colNames) + ") VALUES ("
                 + String.join(",", Collections.nCopies(colNames.size(), "?")) + ")";
 
         int count = 0;
@@ -129,6 +153,14 @@ public class MigrationImportRunner implements ApplicationRunner {
             count += batch.size();
         }
         return count;
+    }
+
+    /** Real column names of the target table — the import allowlist. */
+    private Set<String> allowedColumns(String table) {
+        return new HashSet<>(jdbc.queryForList(
+                "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS "
+                        + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                String.class, table));
     }
 
     /** Convert JSON values to JDBC-friendly types. */

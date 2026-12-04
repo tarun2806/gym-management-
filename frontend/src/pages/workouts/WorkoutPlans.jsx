@@ -278,7 +278,7 @@ const WorkoutPlans = () => {
                                     </div>
                                     <div className="flex items-center text-[9px] font-bold uppercase tracking-widest text-slate-400 bg-slate-50 px-2 py-1 rounded-lg">
                                         <Calendar className="h-3 w-3 mr-1.5" />
-                                        {new Date(plan.created_at).toLocaleDateString()}
+                                        {new Date(plan.created_at).toLocaleDateString("en-IN")}
                                     </div>
                                     {plan.objective && <div className="flex items-center text-[9px] font-bold uppercase tracking-widest text-indigo-500 bg-indigo-50 px-2 py-1 rounded-lg">
                                             <Target className="h-3 w-3 mr-1.5" />
@@ -297,7 +297,7 @@ const WorkoutPlans = () => {
                                             <div className="h-full bg-indigo-500 transition-all" style={{ width: `${stats.adherencePct}%` }} />
                                         </div>
                                         <p className="text-[8px] font-bold text-slate-400 mt-1 uppercase tracking-widest">
-                                            {stats.total} session{stats.total === 1 ? "" : "s"}{stats.lastDate ? ` \xB7 last ${new Date(stats.lastDate).toLocaleDateString()}` : ""}
+                                            {stats.total} session{stats.total === 1 ? "" : "s"}{stats.lastDate ? ` \xB7 last ${new Date(stats.lastDate).toLocaleDateString("en-IN")}` : ""}
                                         </p>
                                     </div>
                                     <div className="text-right">
@@ -637,11 +637,11 @@ const WorkoutPlans = () => {
                                                         <CalendarCheck className="h-4 w-4" />
                                                     </div>
                                                     <div className="flex-1">
-                                                        <p className="text-xs font-bold text-slate-900">{new Date(c.date).toLocaleDateString()}</p>
+                                                        <p className="text-xs font-bold text-slate-900">{new Date(c.date).toLocaleDateString("en-IN")}</p>
                                                         {c.note && <p className="text-[10px] text-slate-400 mt-0.5">{c.note}</p>}
                                                     </div>
                                                     <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-                                                        {new Date(c.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                        {new Date(c.date).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                                                     </span>
                                                 </div>)}
                                     </div>

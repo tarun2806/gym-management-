@@ -105,6 +105,6 @@ Backend suite: 157/157 after change. No migrations added. Frontend untouched.
 
 | ID | Severity | Status | Description | Resolution |
 |---|---|---|---|---|
-| P12-1 | High | **OPEN — upstream unpatched** | `@grpc/grpc-js@1.9.16` advisory persists even on firebase@13.4.0/firestore@4.20.0 (still pins `~1.9.0`) | Firebase 13 upgrade fixes P11-3 mismatch but NOT this; monitor upstream; override only after staging soak |
+| P12-1 | High | **OPEN — upstream unpatched** | `@grpc/grpc-js@1.9.16` advisory persists even on firebase@13.4.0/firestore@4.20.0 (still pins `~1.9.0`) | Firebase 13 upgrade fixes P11-3 mismatch but NOT this; monitor upstream; override only after a production soak period |
 | P12-2 | Info | **OPEN — decision** | Firebase 13 upgrade path verified compatible on paper (app uses only app/auth/firestore modular APIs) | Awaiting owner approval gate before implementation |
-| P12-3 | — | **VERIFIED** | Final certification: backend 157/157, Vitest 113/113, ESLint 0 errors, build clean, audit=4 high (grpc chain only) | FINAL_STAGING_ACCEPTANCE_REPORT.md — verdict B |
+| P12-3 | — | **VERIFIED** | Final certification (pre-staging-removal): backend 157/157, Vitest 113/113, ESLint 0 errors, build clean, audit=4 high (grpc chain only) | Report deleted with staging removal; superseded by COMPLETE_PROJECT_AUDIT.md |

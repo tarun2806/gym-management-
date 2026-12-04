@@ -11,7 +11,7 @@ function resolveCurrency(raw) {
   return {
     symbol: entry.symbol,
     code: entry.code,
-    format: (amount) => `${entry.symbol}${amount.toLocaleString()}`
+    format: (amount) => `${entry.symbol}${amount.toLocaleString("en-IN")}`
   };
 }
 function useCurrency() {

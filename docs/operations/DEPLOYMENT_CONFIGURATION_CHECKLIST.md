@@ -18,7 +18,7 @@ chat, tickets, or this repo.** Set them in the platform's env UI only.
 | `PLATFORM_ADMIN_EMAILS` | `FirebaseTokenFilter` | ✅ if platform admin needed | Comma-separated emails; promotion only via verified token email |
 | `SPRING_MAIL_HOST`/`PORT`/`USERNAME`/`PASSWORD` | `spring.mail` | optional | SMTP; absent → `email_sent=false`, copy-link still works |
 | `MAIL_FROM` | `app.mail-from` | with SMTP | Sender address |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | `razorpay.*` | optional | Test keys for staging; live only for prod |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | `razorpay.*` | optional | Test keys for pre-production verification; live keys only for production |
 | `MIGRATION_IMPORT_DIR` | `migration.import-dir` | leave unset | One-shot Firestore importer; disabled when empty |
 
 Health check: `GET /api/health` (permitAll, liveness only).

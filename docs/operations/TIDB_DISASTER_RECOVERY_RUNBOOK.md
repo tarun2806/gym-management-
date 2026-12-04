@@ -8,10 +8,10 @@ agent has no credentials and must not request them in chat.**
 
 1. Open TiDB Cloud → cluster → **Backups** tab.
 2. Confirm **Automatic backup** is enabled and note:
-   - Frequency (daily recommended for staging).
+   - Frequency (daily recommended).
    - Retention period (record actual value).
    - Latest successful backup timestamp — must be < 24h old.
-3. Record findings in `STAGING_ACCEPTANCE_CHECKLIST.md`.
+3. Record findings in the deployment log.
 
 ## 2. Verify point-in-time recovery (PITR)
 
@@ -27,11 +27,11 @@ agent has no credentials and must not request them in chat.**
 | RPO | ≤ 24h (daily backup) or PITR window if enabled | Financial + attendance data |
 | RTO | ≤ 4h | Render redeploy + TiDB restore + smoke test |
 
-## 4. Non-production restore test [OWNER or agent with staging creds]
+## 4. Non-production restore test [OWNER or agent with non-production credentials]
 
 1. In TiDB console, restore the latest backup to a **new** cluster/schema
    (never restore over production).
-2. Point a local/staging backend at the restored DB via `DB_URL` env var.
+2. Point a local backend at the restored DB via `DB_URL` env var.
 3. Start backend; confirm:
    - Flyway `validate` passes (schema matches migrations V1–V11).
    - Hibernate `ddl-auto=validate` starts cleanly.

@@ -281,8 +281,8 @@ const Members = () => {
                 return <tr key={inv.id} className="hover:bg-slate-50/50">
                   <td className="px-6 py-3 text-sm font-bold text-slate-900">{memberName}</td>
                   <td className="px-6 py-3"><span className={`inline-flex px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${statusClass}`}>{status}</span></td>
-                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString()}</td>
-                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.created_at).toLocaleDateString()}</td>
+                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
+                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.created_at).toLocaleDateString("en-IN")}</td>
                   <td className="px-6 py-3 text-right">
                     {status === "Pending" && <button onClick={() => handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-100">
                       <Ban className="h-3 w-3" /> Revoke
@@ -340,7 +340,7 @@ const Members = () => {
                         {member.membership_type}
                       </div>
                       <p className="text-[9px] text-slate-400 mt-1 font-bold italic">
-                        Joined {member.join_date ? new Date(member.join_date).toLocaleDateString() : "N/A"}
+                        Joined {member.join_date ? new Date(member.join_date).toLocaleDateString("en-IN") : "N/A"}
                       </p>
                     </td>
                     <td className="px-6 py-4">
@@ -590,7 +590,7 @@ const Members = () => {
                     </div>
                     <div>
                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Joined</p>
-                      <p className="text-xs font-bold text-slate-900">{selectedMember.join_date ? new Date(selectedMember.join_date).toLocaleDateString() : "N/A"}</p>
+                      <p className="text-xs font-bold text-slate-900">{selectedMember.join_date ? new Date(selectedMember.join_date).toLocaleDateString("en-IN") : "N/A"}</p>
                     </div>
                   </div>
                 </div>
@@ -605,11 +605,11 @@ const Members = () => {
                       <div>
                         <p className="text-xs font-black text-slate-900">{s.plan_name || s.plan_id || "Plan"}</p>
                         <p className="text-[10px] font-bold text-slate-400">
-                          {s.start_date ? new Date(s.start_date).toLocaleDateString() : "—"} → {s.end_date ? new Date(s.end_date).toLocaleDateString() : "—"}
+                          {s.start_date ? new Date(s.start_date).toLocaleDateString("en-IN") : "—"} → {s.end_date ? new Date(s.end_date).toLocaleDateString("en-IN") : "—"}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-black text-slate-900">{s.currency || "INR"} {s.price != null ? Number(s.price).toLocaleString() : "—"}</p>
+                        <p className="text-xs font-black text-slate-900">{s.currency || "INR"} {s.price != null ? Number(s.price).toLocaleString("en-IN") : "—"}</p>
                         <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${s.status === "active" ? "bg-green-100 text-green-700" : s.status === "cancelled" ? "bg-red-100 text-red-600" : "bg-slate-200 text-slate-500"}`}>{s.status}</span>
                       </div>
                     </div>)}
@@ -649,7 +649,7 @@ const Members = () => {
               </div>
               <p className="text-xs text-slate-500 mt-3">
                 The member opens the link (or enters the token under <span className="font-bold">Join a Gym</span>) after signing in.
-                Expires {new Date(issuedInvite.expires_at).toLocaleString()}.
+                Expires {new Date(issuedInvite.expires_at).toLocaleString("en-IN")}.
               </p>
               <div className="pt-4 flex gap-3">
                 <Button variant="outline" className="flex-1 rounded-xl py-3 text-sm h-10" icon={copied ? Check : Copy} onClick={copyToken}>

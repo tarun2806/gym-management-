@@ -48,7 +48,7 @@ describe("resolveCurrency", () => {
     const info = resolveCurrency("USD ($)");
     const formatted = info.format(1234567);
     expect(formatted).toMatch(/^\$[\d,]+$/);
-    expect(formatted).toContain("1,234,567");
+    expect(formatted).toContain("12,34,567");
   });
   it('format(0) returns symbol + "0"', () => {
     const info = resolveCurrency("INR (\u20B9)");

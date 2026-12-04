@@ -62,7 +62,7 @@ const Dashboard = () => {
         classes: summary.classes ?? classes.length,
         revenueMonth: summary.monthly_revenue == null
           ? null
-          : `\u20B9${Number(summary.monthly_revenue).toLocaleString()}`,
+          : `\u20B9${Number(summary.monthly_revenue).toLocaleString("en-IN")}`,
         equipment: { value: eHealth, hasData: totalEquip > 0, operational: operationalEquip, total: totalEquip }
       });
       setTodaysClasses(classes.filter((c) => (c.status || "").toLowerCase() === "active" || !c.status).sort((a, b) => (a.schedule_time || "").localeCompare(b.schedule_time || "")).slice(0, 5).map((c) => ({
@@ -85,7 +85,7 @@ const Dashboard = () => {
       setRecentActivities([...members].sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))).slice(0, 5).map((m, i) => ({
         id: i,
         member: m.name || "Unknown",
-        time: m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
+        time: m.created_at ? new Date(m.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "",
         status: m.status || ""
       })));
     } catch (error) {
@@ -130,7 +130,7 @@ const Dashboard = () => {
             </div>
             <div className="pr-3">
               <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Today</p>
-              <p className="text-xs font-bold text-slate-900">{currentTime.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</p>
+              <p className="text-xs font-bold text-slate-900">{currentTime.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}</p>
             </div>
           </div>
         </div>

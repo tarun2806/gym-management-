@@ -162,7 +162,7 @@ const Attendance = () => {
                     </div>
                     <div className="flex items-center px-4 py-2 bg-slate-50 rounded-xl text-slate-500 font-bold text-xs">
                         <CalendarIcon className="h-3.5 w-3.5 mr-2" />
-                        {(/* @__PURE__ */ new Date()).toLocaleDateString(void 0, { weekday: "short", month: "short", day: "numeric" })}
+                        {(/* @__PURE__ */ new Date()).toLocaleDateString("en-IN", { weekday: "short", month: "short", day: "numeric" })}
                     </div>
                 </div>
 
@@ -214,13 +214,13 @@ const Attendance = () => {
                                                     <div>
                                                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">In</p>
                                                         <p className="text-[11px] font-bold text-slate-900 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
-                                                            {checkInTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                            {checkInTime.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                                                         </p>
                                                     </div>
                                                     <div>
                                                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Out</p>
                                                         {checkOutTime ? <p className="text-[11px] font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                                                                {checkOutTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                                                {checkOutTime.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                                                             </p> : <div className="flex items-center text-green-600 font-bold text-[9px] uppercase tracking-widest bg-green-50 px-2 py-0.5 rounded border border-green-100">
                                                                 <span className="h-1.5 w-1.5 bg-green-500 rounded-full mr-1.5 animate-pulse" />
                                                                 Inside

@@ -218,7 +218,7 @@ const DietPlans = () => {
         };
         const finalPlan = {
           id: Date.now().toString(),
-          date: (/* @__PURE__ */ new Date()).toLocaleDateString(),
+          date: (/* @__PURE__ */ new Date()).toLocaleDateString("en-IN"),
           calories: targetCalories,
           macros: macroSplit,
           goals: formData.goal,

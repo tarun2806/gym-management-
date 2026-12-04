@@ -93,8 +93,8 @@ const Payments = () => {
     (p) => (p.member?.name ?? "").toLowerCase().includes(searchTerm.toLowerCase()) || (p.type || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
   const stats = [
-    { label: "Revenue", val: `\u20B9${payments.reduce((acc, p) => acc + (p.status === "completed" ? Number(p.amount) || 0 : 0), 0).toLocaleString()}`, icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50" },
-    { label: "Pending", val: `\u20B9${payments.reduce((acc, p) => acc + (p.status === "pending" ? Number(p.amount) || 0 : 0), 0).toLocaleString()}`, icon: History, color: "text-amber-600", bg: "bg-amber-50" },
+    { label: "Revenue", val: `\u20B9${payments.reduce((acc, p) => acc + (p.status === "completed" ? Number(p.amount) || 0 : 0), 0).toLocaleString("en-IN")}`, icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Pending", val: `\u20B9${payments.reduce((acc, p) => acc + (p.status === "pending" ? Number(p.amount) || 0 : 0), 0).toLocaleString("en-IN")}`, icon: History, color: "text-amber-600", bg: "bg-amber-50" },
     { label: "Members", val: members.length, icon: Wallet, color: "text-indigo-600", bg: "bg-indigo-50" },
     { label: "Growth", val: "+14.2%", icon: TrendingUp, color: "text-rose-600", bg: "bg-rose-50" }
   ];
@@ -174,7 +174,7 @@ const Payments = () => {
                     </div>
                   </td>
                   <td className="px-8 py-6 text-center">
-                    <span className="text-sm font-black text-slate-900">₹{Number(p.amount || 0).toLocaleString()}</span>
+                    <span className="text-sm font-black text-slate-900">₹{Number(p.amount || 0).toLocaleString("en-IN")}</span>
                   </td>
                   <td className="px-8 py-6 text-center">
                     <span className={`px-4 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${p.status === "completed" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-amber-50 text-amber-600 border-amber-100"}`}>
@@ -184,7 +184,7 @@ const Payments = () => {
                   <td className="px-8 py-6 text-right">
                     <div className="flex items-center justify-end gap-2 group-hover:gap-3 transition-all">
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                        {p.created_at ? new Date(p.created_at).toLocaleDateString() : "\u2014"}
+                        {p.created_at ? new Date(p.created_at).toLocaleDateString("en-IN") : "\u2014"}
                       </span>
                       <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
                     </div>

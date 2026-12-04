@@ -121,4 +121,76 @@ class FirebaseAuthProviderTest {
         provider.init();
         assertNull(provider.verify("not.a.jwt"));
     }
+
+    // ---------- project identity validation ----------
+
+    /** Builds a structurally valid service-account JSON for the given project. */
+    private static String serviceAccountJson(String project) throws Exception {
+        var kpg = java.security.KeyPairGenerator.getInstance("RSA");
+        kpg.initialize(2048);
+        var kp = kpg.generateKeyPair();
+        String priv = java.util.Base64.getMimeEncoder(64, "\n".getBytes())
+                .encodeToString(kp.getPrivate().getEncoded())
+                .replace("\n", "\\n");
+        return """
+                {
+                  "type": "service_account",
+                  "project_id": "%s",
+                  "private_key_id": "test-key-id",
+                  "private_key": "-----BEGIN PRIVATE KEY-----\\n%s\\n-----END PRIVATE KEY-----\\n",
+                  "client_email": "test@test.iam.gserviceaccount.com",
+                  "client_id": "1234567890",
+                  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                  "token_uri": "https://oauth2.googleapis.com/token",
+                  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+                  "client_x509_cert_url": "https://example.com/cert"
+                }
+                """.formatted(project, priv);
+    }
+
+    @Test
+    void serviceAccountProjectMismatch_failsFast() throws Exception {
+        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        configure("proj-expected", "", serviceAccountJson("proj-other"));
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
+        assertTrue(ex.getMessage().contains("does not match FIREBASE_PROJECT_ID"));
+    }
+
+    @Test
+    void serviceAccountProjectMismatch_devProfile_warnsAndDisables() throws Exception {
+        configure("proj-expected", "", serviceAccountJson("proj-other"));
+        assertDoesNotThrow(() -> provider.init()); // dev: warn + disabled, no throw
+        assertNull(ReflectionTestUtils.getField(provider, "firebaseAuth"));
+    }
+
+    @Test
+    void serviceAccountProjectMatch_initializes() throws Exception {
+        configure("proj-match", "", serviceAccountJson("proj-match"));
+        assertDoesNotThrow(() -> provider.init());
+        assertNotNull(ReflectionTestUtils.getField(provider, "firebaseAuth"));
+    }
+
+    @Test
+    void existingFirebaseAppProjectMismatch_failsFast() throws Exception {
+        // Simulate another component having initialized Firebase for a
+        // different project before this provider runs.
+        FirebaseApp.initializeApp(com.google.firebase.FirebaseOptions.builder()
+                .setCredentials(com.google.auth.oauth2.GoogleCredentials.fromStream(
+                        new java.io.ByteArrayInputStream(
+                                serviceAccountJson("app-project").getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+                .setProjectId("app-project")
+                .build());
+        when(env.acceptsProfiles(Profiles.of("production"))).thenReturn(true);
+        configure("different-project", "", "");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> provider.init());
+        assertTrue(ex.getMessage().contains("already initialized"));
+    }
+
+    @Test
+    void serviceAccountFileProjectMatch_initializes() throws Exception {
+        File sa = writeJson("sa.json", serviceAccountJson("file-project"));
+        configure("file-project", sa.getAbsolutePath(), "");
+        assertDoesNotThrow(() -> provider.init());
+        assertNotNull(ReflectionTestUtils.getField(provider, "firebaseAuth"));
+    }
 }

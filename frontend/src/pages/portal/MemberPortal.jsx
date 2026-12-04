@@ -162,8 +162,8 @@ export default function MemberPortal() {
               <ul className="divide-y text-sm">
                 {attItems.slice(0, 10).map((a) => (
                   <li key={a.id} className="flex justify-between py-2">
-                    <span className="text-gray-700">{a.check_in ? new Date(a.check_in).toLocaleString() : "—"}</span>
-                    <span className="text-gray-500">{a.check_out ? `out ${new Date(a.check_out).toLocaleTimeString()}` : "checked in"} · {a.status}</span>
+                    <span className="text-gray-700">{a.check_in ? new Date(a.check_in).toLocaleString("en-IN") : "—"}</span>
+                    <span className="text-gray-500">{a.check_out ? `out ${new Date(a.check_out).toLocaleTimeString("en-IN")}` : "checked in"} · {a.status}</span>
                   </li>
                 ))}
               </ul>

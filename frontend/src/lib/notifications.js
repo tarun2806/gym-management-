@@ -19,7 +19,7 @@ const fetchNotifications = async (opts) => {
           id: `member:${m.id}`,
           category: "membership",
           title: st === "expired" ? `${m.name}'s membership expired` : `${m.name}'s membership expires soon`,
-          body: st === "expired" ? `Lapsed on ${new Date(m.expiry).toLocaleDateString()}.` : `${days <= 1 ? "Today" : `${days} days left`} \u2014 renew to keep access.`,
+          body: st === "expired" ? `Lapsed on ${new Date(m.expiry).toLocaleDateString("en-IN")}.` : `${days <= 1 ? "Today" : `${days} days left`} \u2014 renew to keep access.`,
           link: "/members",
           severity: st === "expired" ? "critical" : "warning",
           sort_ts: ts
@@ -47,7 +47,7 @@ const fetchNotifications = async (opts) => {
           id: `equip:${e.id}`,
           category: "equipment",
           title: `${e.name} needs attention`,
-          body: critical ? "Reported broken \u2014 remove from service and log a repair." : e.status === "maintenance" ? "Currently under maintenance." : overdueMaint ? `Scheduled maintenance was due ${new Date(e.next).toLocaleDateString()}.` : "Not marked operational.",
+          body: critical ? "Reported broken \u2014 remove from service and log a repair." : e.status === "maintenance" ? "Currently under maintenance." : overdueMaint ? `Scheduled maintenance was due ${new Date(e.next).toLocaleDateString("en-IN")}.` : "Not marked operational.",
           link: "/equipment",
           severity: critical ? "critical" : "warning",
           sort_ts: ts

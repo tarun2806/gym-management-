@@ -104,6 +104,23 @@ class ProductionConfigValidatorTest {
     }
 
     @Test
+    void production_unverifiedTls_fails() {
+        ProductionConfigValidator v = validator(envFor("production"), "proj",
+                "", "{\"type\":\"service_account\"}", "https://app.example.com",
+                "jdbc:mysql://db.example.com:4000/gympro?sslMode=PREFERRED");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> run(v));
+        assertTrue(ex.getMessage().contains("TLS"));
+    }
+
+    @Test
+    void production_useSslWithVerifyServerCertificate_passes() {
+        ProductionConfigValidator v = validator(envFor("production"), "proj",
+                "", "{\"type\":\"service_account\"}", "https://app.example.com",
+                "jdbc:mysql://db.example.com:4000/gympro?useSSL=true&verifyServerCertificate=true");
+        assertDoesNotThrow(() -> run(v));
+    }
+
+    @Test
     void production_localhostCors_fails() {
         ProductionConfigValidator v = validator(envFor("production"), "proj",
                 "/tmp/x", "", "http://localhost:5173",

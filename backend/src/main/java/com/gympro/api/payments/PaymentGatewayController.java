@@ -136,10 +136,21 @@ public class PaymentGatewayController {
             p.setOrganizationId(orgId);
             // Members may only attach payments to their own linked member
             // record — the client-supplied member_id is never trusted for them.
-            p.setMemberId("member".equals(caller.getRole())
-                    ? memberRepository.findByUserId(orgContext.principal().uid())
-                            .map(m -> m.getId()).orElse(null)
-                    : str(body, "member_id"));
+            String memberId;
+            if ("member".equals(caller.getRole())) {
+                memberId = memberRepository.findByUserId(orgContext.principal().uid())
+                        .map(m -> m.getId()).orElse(null);
+            } else {
+                memberId = str(body, "member_id");
+                // Staff-supplied member_id must reference a member of THIS org —
+                // never trust a cross-tenant identifier.
+                if (memberId != null && !memberId.isBlank()
+                        && !memberRepository.findById(memberId)
+                                .map(m -> orgId.equals(m.getOrganizationId())).orElse(false)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member_id does not belong to this organization");
+                }
+            }
+            p.setMemberId(memberId);
             p.setAmount(razorpayPayment.get("amount") != null
                     ? new BigDecimal(razorpayPayment.get("amount").toString()).divide(new BigDecimal("100"))
                     : BigDecimal.ZERO);
@@ -210,7 +221,10 @@ public class PaymentGatewayController {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             String expected = HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
-            return expected.equalsIgnoreCase(signature);
+            // Constant-time comparison — no early-exit timing signal.
+            return java.security.MessageDigest.isEqual(
+                    expected.getBytes(StandardCharsets.UTF_8),
+                    signature.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             return false;
         }

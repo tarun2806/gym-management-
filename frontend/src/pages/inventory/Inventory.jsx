@@ -199,7 +199,7 @@ const Inventory = () => {
                   <p className="text-xs text-slate-500">Qty: {movement.quantity} • {movement.reason || "No reason"}</p>
                 </div>
               </div>
-              <span className="text-sm text-slate-500">{new Date(movement.date).toLocaleDateString()}</span>
+              <span className="text-sm text-slate-500">{new Date(movement.date).toLocaleDateString("en-IN")}</span>
             </Card>)}
         </div>}
 

@@ -54,12 +54,13 @@ public class AttendanceController {
                                     @RequestParam(defaultValue = "20") int size) {
         OrganizationMembership m = orgContext.requireOps(orgId);
         String branch = orgContext.readBranchScope(m);
-        List<Attendance> rows = attendanceRepository
-                .findByOrganizationIdOrderByCheckInDesc(orgId,
-                        PageRequest.of(page, size, Sort.by("checkIn").descending()))
+        // Branch scoping must happen in the query, before pagination —
+        // filtering a page in Java would return short pages and skip records.
+        PageRequest pr = PageRequest.of(page, size, Sort.by("checkIn").descending());
+        return (branch != null
+                ? attendanceRepository.findByOrganizationIdAndBranchIdOrderByCheckInDesc(orgId, branch, pr)
+                : attendanceRepository.findByOrganizationIdOrderByCheckInDesc(orgId, pr))
                 .getContent();
-        return branch != null ? rows.stream()
-                .filter(a -> branch.equals(a.getBranchId())).toList() : rows;
     }
 
     /** Check-in: rejects if the member already has an open session today. */

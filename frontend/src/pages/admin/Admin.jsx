@@ -423,7 +423,7 @@ const Admin = () => {
                 <div className="flex-1">
                   <p className="text-xs font-bold text-slate-900 leading-tight">{log.message}</p>
                   <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                    {new Date(log.created_at).toLocaleTimeString()} • User: {log.user_name} • Action: {log.action}
+                    {new Date(log.created_at).toLocaleTimeString("en-IN")} • User: {log.user_name} • Action: {log.action}
                   </p>
                 </div>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
@@ -665,7 +665,7 @@ const Admin = () => {
           <span className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full ${issuedInvite.email_sent ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
             {issuedInvite.email_sent ? "Email sent" : "Email not sent — share the link manually"}
           </span>
-          <span className="text-[10px] font-bold text-slate-400">Expires {new Date(issuedInvite.expires_at).toLocaleDateString()}</span>
+          <span className="text-[10px] font-bold text-slate-400">Expires {new Date(issuedInvite.expires_at).toLocaleDateString("en-IN")}</span>
         </div>
       </Card>}
 
@@ -715,7 +715,7 @@ const Admin = () => {
                   <td className="px-8 py-4 text-sm font-bold text-slate-900">{inv.invite_email || "—"}</td>
                   <td className="px-8 py-4"><span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-600 border border-indigo-100">{inv.invite_role}</span></td>
                   <td className="px-8 py-4"><span className={`inline-flex px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${statusClass(s)}`}>{s}</span></td>
-                  <td className="px-8 py-4 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString()}</td>
+                  <td className="px-8 py-4 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
                   <td className="px-8 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       {s === "Pending" && <>
@@ -754,7 +754,7 @@ const Admin = () => {
                   <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${log.level === "error" ? "bg-rose-50 text-rose-600 border-rose-100" : log.level === "warning" ? "bg-amber-50 text-amber-600 border-amber-100" : "bg-indigo-50 text-indigo-600 border-indigo-100"}`}>
                     {log.level}
                   </span>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{new Date(log.created_at).toLocaleString()}</span>
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{new Date(log.created_at).toLocaleString("en-IN")}</span>
                 </div>
                 <p className="text-sm font-black text-slate-900 mt-2 tracking-tight">{log.message}</p>
               </div>
@@ -966,7 +966,7 @@ const Admin = () => {
               </div>
               <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Joined</p>
-                <p className="font-bold text-slate-900">{new Date(selectedUser.created_at || Date.now()).toLocaleDateString()}</p>
+                <p className="font-bold text-slate-900">{new Date(selectedUser.created_at || Date.now()).toLocaleDateString("en-IN")}</p>
               </div>
             </div>
 

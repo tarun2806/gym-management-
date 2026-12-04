@@ -105,22 +105,13 @@ public class DashboardController {
         // Revenue is finance data — owner/admin only, matching the
         // payments/payroll/expenses endpoints.
         if (java.util.Arrays.asList(OrgContextService.FINANCE_ROLES).contains(m.getRole())) {
+            // DB-level aggregates in the org's timezone — no row cap, correct zone.
             LocalDate monthStart = today.withDayOfMonth(1);
-            var payments = paymentRepository
-                    .findByOrganizationIdOrderByCreatedAtDesc(orgId,
-                            org.springframework.data.domain.PageRequest.of(0, 1000))
-                    .getContent().stream()
-                    .filter(p -> branch == null || branch.equals(p.getBranchId()))
-                    .toList();
-            java.math.BigDecimal monthRevenue = payments.stream()
-                    .filter(p -> p.getCreatedAt() != null
-                            && !p.getCreatedAt().isBefore(monthStart.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant())
-                            && "completed".equals(p.getStatus()))
-                    .map(p -> p.getAmount() != null ? p.getAmount() : java.math.BigDecimal.ZERO)
-                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            java.time.Instant monthStartInstant = monthStart.atStartOfDay(orgZone).toInstant();
+            java.math.BigDecimal monthRevenue = paymentRepository
+                    .sumCompletedRevenue(orgId, monthStartInstant, branch);
             out.put("monthly_revenue", monthRevenue);
-            out.put("pending_payments", payments.stream()
-                    .filter(p -> "pending".equals(p.getStatus())).count());
+            out.put("pending_payments", paymentRepository.countPending(orgId, branch));
         }
         return out;
     }

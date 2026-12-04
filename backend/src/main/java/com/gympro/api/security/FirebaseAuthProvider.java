@@ -1,5 +1,6 @@
 package com.gympro.api.security;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -14,7 +15,6 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.util.List;
 
 /**
@@ -50,14 +50,39 @@ public class FirebaseAuthProvider {
     @PostConstruct
     void init() {
         try {
-            if (FirebaseApp.getApps().isEmpty()) {
-                FirebaseOptions.Builder builder = FirebaseOptions.builder();
-                GoogleCredentials credentials = resolveCredentials();
-                if (credentials != null) {
-                    builder.setCredentials(credentials);
-                } else {
-                    builder.setCredentials(GoogleCredentials.getApplicationDefault());
+            if (!FirebaseApp.getApps().isEmpty()) {
+                // An app is already initialized (e.g. by another component or a
+                // previous context). Verify it belongs to the configured project
+                // so credentials from a different Firebase project are never
+                // accepted silently.
+                String existingProject = FirebaseApp.getInstance().getOptions().getProjectId();
+                if (isNotBlank(projectId) && existingProject != null
+                        && !projectId.equals(existingProject)) {
+                    throw new IllegalStateException(
+                            "FirebaseApp already initialized for project '" + existingProject
+                                    + "' but FIREBASE_PROJECT_ID is '" + projectId + "'");
                 }
+            } else {
+                FirebaseOptions.Builder builder = FirebaseOptions.builder();
+                String saJson = resolveServiceAccountJson();
+                GoogleCredentials credentials;
+                String saProjectId = null;
+                if (saJson != null) {
+                    saProjectId = extractProjectId(saJson);
+                    credentials = GoogleCredentials.fromStream(new java.io.ByteArrayInputStream(
+                            saJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                } else {
+                    credentials = GoogleCredentials.getApplicationDefault();
+                }
+                // The service account must belong to the configured Firebase
+                // project — credentials from a different Firebase project must
+                // never be accepted silently.
+                if (isNotBlank(projectId) && saProjectId != null && !projectId.equals(saProjectId)) {
+                    throw new IllegalStateException(
+                            "Firebase service account project_id '" + saProjectId
+                                    + "' does not match FIREBASE_PROJECT_ID '" + projectId + "'");
+                }
+                builder.setCredentials(credentials);
                 if (projectId != null && !projectId.isBlank()) {
                     builder.setProjectId(projectId);
                 }
@@ -80,13 +105,11 @@ public class FirebaseAuthProvider {
      * Credential resolution order:
      *  1. firebase.service-account-json -> inline service-account JSON (env var, for containers)
      *  2. firebase.service-account-path -> service account JSON file (local dev)
-     *  3. Application Default Credentials
+     *  3. Application Default Credentials (returns null)
      */
-    private GoogleCredentials resolveCredentials() throws Exception {
+    private String resolveServiceAccountJson() throws Exception {
         if (serviceAccountJson != null && !serviceAccountJson.isBlank()) {
-            // fromStream validates the JSON structure and required fields.
-            return GoogleCredentials.fromStream(
-                    new java.io.ByteArrayInputStream(serviceAccountJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            return serviceAccountJson;
         }
         if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
             File f = new File(serviceAccountPath);
@@ -94,10 +117,24 @@ public class FirebaseAuthProvider {
                 throw new IllegalStateException(
                         "FIREBASE_SERVICE_ACCOUNT_PATH does not point to a readable file: " + serviceAccountPath);
             }
-            return GoogleCredentials.fromStream(new FileInputStream(f));
+            return java.nio.file.Files.readString(f.toPath());
         }
         return null;
     }
+
+    /** Extracts project_id from service-account JSON; null if absent/unparseable. */
+    private static String extractProjectId(String saJson) {
+        try {
+            JsonNode node =
+                    new com.fasterxml.jackson.databind.ObjectMapper().readTree(saJson);
+            JsonNode pid = node.get("project_id");
+            return pid != null && pid.isTextual() ? pid.asText() : null;
+        } catch (Exception e) {
+            return null; // malformed JSON is rejected by GoogleCredentials.fromStream
+        }
+    }
+
+    private static boolean isNotBlank(String s) { return s != null && !s.isBlank(); }
 
     /** Returns verified token claims, or null if invalid/disabled. */
     public FirebaseToken verify(String idToken) {

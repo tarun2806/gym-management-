@@ -74,12 +74,24 @@ public class ProductionConfigValidator implements ApplicationRunner {
                     || dbUrl.contains("verifyServerCertificate=false")
                     || dbUrl.contains("sslMode=DISABLED")))
             missing.add("DB_URL TLS (useSSL/requireSSL must not be disabled; never set verifyServerCertificate=false)");
+        // Certificate + hostname verification is mandatory in production.
+        if (!isBlank(dbUrl) && dbUrl.contains("jdbc:mysql") && !hasVerifiedTls(dbUrl))
+            missing.add("DB_URL TLS (require sslMode=VERIFY_IDENTITY/VERIFY_CA or useSSL+verifyServerCertificate=true)");
         if (missing.isEmpty()) {
             log.info("Production configuration validated");
             return;
         }
         throw new IllegalStateException(
                 "Missing/invalid production configuration: " + String.join(", ", missing));
+    }
+
+    /** True when the JDBC URL enforces certificate and hostname verification. */
+    private static boolean hasVerifiedTls(String dbUrl) {
+        if (dbUrl.contains("sslMode=VERIFY_IDENTITY") || dbUrl.contains("sslMode=VERIFY_CA")) {
+            return true;
+        }
+        return (dbUrl.contains("useSSL=true") || dbUrl.contains("requireSSL=true"))
+                && dbUrl.contains("verifyServerCertificate=true");
     }
 
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }

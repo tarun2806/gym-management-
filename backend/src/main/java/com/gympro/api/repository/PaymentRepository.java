@@ -4,6 +4,8 @@ import com.gympro.api.model.Payment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
@@ -14,4 +16,17 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     Page<Payment> findByMemberIdOrderByCreatedAtDesc(String memberId, Pageable pageable);
     Optional<Payment> findByRazorpayPaymentId(String razorpayPaymentId);
     Optional<Payment> findByOrganizationIdAndIdempotencyKey(String organizationId, String idempotencyKey);
+
+    /** Completed-payment revenue since an instant, optionally branch-scoped. */
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.organizationId = :orgId "
+            + "AND p.status = 'completed' AND p.createdAt >= :from "
+            + "AND (:branch IS NULL OR p.branchId = :branch)")
+    java.math.BigDecimal sumCompletedRevenue(@Param("orgId") String orgId,
+                                             @Param("from") java.time.Instant from,
+                                             @Param("branch") String branch);
+
+    /** Count of pending payments, optionally branch-scoped. */
+    @Query("SELECT COUNT(p) FROM Payment p WHERE p.organizationId = :orgId AND p.status = 'pending' "
+            + "AND (:branch IS NULL OR p.branchId = :branch)")
+    long countPending(@Param("orgId") String orgId, @Param("branch") String branch);
 }

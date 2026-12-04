@@ -15,7 +15,7 @@ A multi-tenant gym operations platform: staff portal for members, memberships, c
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot)](backend/pom.xml)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](frontend/package.json)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk)](backend/pom.xml)
-[![Tests](https://img.shields.io/badge/Tests-221%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-294%20passing-brightgreen)](#testing)
 
 > Free-tier demo: the backend sleeps after ~15 min idle — the first request may take up to ~60s (cold start).
 
@@ -28,7 +28,7 @@ A multi-tenant gym operations platform: staff portal for members, memberships, c
 
 **Backend** (`backend/`)
 - Java 25, Spring Boot 3.5.6, Spring Security, Spring Data JPA / Hibernate 6.6
-- MySQL Connector/J + HikariCP; Flyway migrations (V1–V8)
+- MySQL Connector/J + HikariCP; Flyway migrations (V1–V11)
 - Firebase Admin SDK (ID-token verification)
 - Maven; JUnit/Mockito/Spring test suites
 
@@ -56,7 +56,7 @@ frontend/          React SPA (Vite) — all UI
   src/lib/firebase.js  Firebase client init (env-driven)
 backend/           Spring Boot REST API
   src/main/java/com/gympro/api/   controllers, services, security, models
-  src/main/resources/db/migration/  Flyway V1–V8
+  src/main/resources/db/migration/  Flyway V1–V11
   Dockerfile       Render deployment image
 docs/              deployment-audit, security, integration, features, qa, release docs
 server/            legacy Express code — not deployed, kept for reference
@@ -89,13 +89,13 @@ Full contracts: `frontend/.env.example`, `backend/.env.example`, `docs/deploymen
 ## Testing
 
 ```bash
-cd backend  && mvn test          # 108 tests — auth, RBAC, tenant isolation, subscriptions
+cd backend  && mvn test          # 181 tests — auth, RBAC, tenant isolation, subscriptions, scheduler
 cd frontend && npx vitest run    # 113 tests
 cd frontend && npm run lint      # 0 errors
 cd frontend && npm run build     # production bundle
 ```
 
-Playwright E2E (67 tests, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGHT_E2E_REPORT.md` for repro steps.
+Playwright E2E (29 specs, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGHT_E2E_REPORT.md` for repro steps.
 
 ## Deployment
 

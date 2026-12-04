@@ -41,4 +41,4 @@ Dev fallback: `import.meta.env.DEV` → `http://localhost:8090`; prod builds hav
 
 ## CI secrets (`.github/workflows/ci.yml`)
 
-`STAGING_*`/`PROD_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT_STAGING/PROD`, `GITHUB_TOKEN` — only needed if Firebase Hosting deploy jobs are kept.
+`GITHUB_TOKEN` only — CI runs backend tests, frontend lint/test/build, and Firebase rules tests via the emulator; no deploy jobs, no Firebase credentials required.

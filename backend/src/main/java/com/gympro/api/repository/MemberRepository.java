@@ -38,5 +38,10 @@ public interface MemberRepository extends JpaRepository<Member, String> {
 
     List<Member> findByExpiryDateAndStatus(LocalDate date, String status);
 
+    // Per-org queries so expiry uses each organization's local date.
+    List<Member> findByOrganizationIdAndExpiryDateBeforeAndStatus(String organizationId, LocalDate date, String status);
+
+    List<Member> findByOrganizationIdAndExpiryDateAndStatus(String organizationId, LocalDate date, String status);
+
     Optional<Member> findByUserId(String userId);
 }
