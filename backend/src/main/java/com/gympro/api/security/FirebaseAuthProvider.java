@@ -67,8 +67,8 @@ public class FirebaseAuthProvider {
             log.info("FirebaseAuthProvider initialized (projectId={})", projectId);
         } catch (Exception e) {
             String msg = "Firebase Admin SDK not initialized — token verification disabled: " + e.getMessage();
-            if (environment.acceptsProfiles(Profiles.of("production", "staging"))) {
-                // Fail closed in production and staging: auth must never run silently disabled.
+            if (environment.acceptsProfiles(Profiles.of("production"))) {
+                // Fail closed in production: auth must never run silently disabled.
                 throw new IllegalStateException(msg, e);
             }
             log.warn("{}", msg);

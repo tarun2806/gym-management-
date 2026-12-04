@@ -14,9 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fail-fast validation of required production/staging configuration. Only
- * runs when the "production" or "staging" Spring profile is active —
- * dev/test startup is unaffected. Never logs secret values, only names.
+ * Fail-fast validation of required production configuration. Only runs
+ * when the "production" Spring profile is active — dev/test startup
+ * is unaffected. Never logs secret values, only variable names.
  */
 @Component
 public class ProductionConfigValidator implements ApplicationRunner {
@@ -46,14 +46,7 @@ public class ProductionConfigValidator implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (env.acceptsProfiles(Profiles.of("production"))) {
-            validateProduction();
-        } else if (env.acceptsProfiles(Profiles.of("staging"))) {
-            validateStaging();
-        }
-    }
-
-    private void validateProduction() {
+        if (!env.acceptsProfiles(Profiles.of("production"))) return;
         List<String> missing = new ArrayList<>();
         if (isBlank(firebaseProjectId)) missing.add("FIREBASE_PROJECT_ID");
         if (isBlank(firebaseSaPath) && isBlank(firebaseSaJson))
@@ -87,52 +80,6 @@ public class ProductionConfigValidator implements ApplicationRunner {
         }
         throw new IllegalStateException(
                 "Missing/invalid production configuration: " + String.join(", ", missing));
-    }
-
-    /**
-     * Staging runs against dedicated non-production resources: the staging
-     * Firebase project, the gympro_staging TiDB database over verified TLS,
-     * and local frontend origins. Localhost is expected here — unlike
-     * production — but the database must still be remote and TLS-verified.
-     */
-    private void validateStaging() {
-        List<String> missing = new ArrayList<>();
-        if (isBlank(firebaseProjectId)) missing.add("FIREBASE_PROJECT_ID");
-        if (isBlank(firebaseSaPath) && isBlank(firebaseSaJson)) {
-            missing.add("FIREBASE_SERVICE_ACCOUNT_PATH or FIREBASE_SERVICE_ACCOUNT_JSON");
-        } else if (!isBlank(firebaseSaPath) && isBlank(firebaseSaJson)) {
-            File f = new File(firebaseSaPath);
-            if (!f.isFile() || !f.canRead())
-                missing.add("FIREBASE_SERVICE_ACCOUNT_PATH (not a readable file)");
-        }
-        if (isBlank(dbUrl) || dbUrl.contains("localhost") || dbUrl.contains("127.0.0.1"))
-            missing.add("DB_URL (staging must target the remote staging database)");
-        if (!isBlank(dbUrl) && !dbUrl.contains("gympro_staging"))
-            missing.add("DB_URL (must target gympro_staging)");
-        if (!isBlank(dbUrl) && dbUrl.contains("jdbc:mysql")
-                && (dbUrl.contains("useSSL=false") || dbUrl.contains("requireSSL=false")
-                    || dbUrl.contains("verifyServerCertificate=false")
-                    || dbUrl.contains("sslMode=DISABLED")))
-            missing.add("DB_URL TLS (TLS must stay enabled with VERIFY_IDENTITY)");
-        if (!isBlank(dbUrl) && !dbUrl.contains("sslMode=VERIFY_IDENTITY"))
-            missing.add("DB_URL TLS (sslMode=VERIFY_IDENTITY required for staging)");
-        if (isBlank(corsOrigins)) {
-            missing.add("CORS_ALLOWED_ORIGINS");
-        } else {
-            for (String origin : corsOrigins.split(",")) {
-                String o = origin.trim();
-                if (o.isEmpty() || o.equals("*") || !(o.startsWith("http://") || o.startsWith("https://"))) {
-                    missing.add("CORS_ALLOWED_ORIGINS (each origin must be a valid http(s) URL, no wildcards)");
-                    break;
-                }
-            }
-        }
-        if (missing.isEmpty()) {
-            log.info("Staging configuration validated");
-            return;
-        }
-        throw new IllegalStateException(
-                "Missing/invalid staging configuration: " + String.join(", ", missing));
     }
 
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }
