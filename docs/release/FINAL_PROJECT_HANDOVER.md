@@ -7,7 +7,7 @@ React 19 SPA (Vercel)  ──HTTPS──▶  Spring Boot API (Render, Docker, Ja
      Firebase JS SDK                 │  Firebase Admin SDK (token verify)
      Tailwind CSS                    ▼
                               TiDB Cloud MySQL (schema: gympro)
-                              Flyway V1–V8 · Hibernate validate
+                              Flyway V1–V14 · Hibernate validate
 ```
 
 - **Frontend** `frontend/`: React Router SPA, `src/lib/api.js` attaches Firebase ID token + `X-Org-Id`/`X-Branch-Id` headers; `src/lib/firebase.js` env-driven init
@@ -29,7 +29,7 @@ React 19 SPA (Vercel)  ──HTTPS──▶  Spring Boot API (Render, Docker, Ja
 - Local setup: `OPERATIONS_AND_MAINTENANCE_GUIDE.md`
 - Deploy/rollback: `PRODUCTION_DEPLOYMENT_RUNBOOK.md` + `ROLLBACK_AND_RECOVERY_PLAN.md`
 - Env contracts: `backend/.env.example`, `frontend/.env.example`, `docs/deployment/BACKEND_ENVIRONMENT_VARIABLES.md`
-- Tests: backend `mvn test` (108), frontend `vitest` (113), Playwright E2E (67, isolated env)
+- Tests: backend `mvn test` (287), frontend `vitest` (213), Firestore rules emulator (165); Playwright E2E specs exist in `frontend/e2e/` — require isolated backend + `E2E_*` credentials
 
 ## Known limitations (honest list)
 
@@ -38,7 +38,7 @@ React 19 SPA (Vercel)  ──HTTPS──▶  Spring Boot API (Render, Docker, Ja
 3. SMTP unset — invite/expiry emails don't send
 4. Render free tier — ~1min cold starts, 512MB RAM
 5. No automated backups executed yet — runbook documented, pending approval
-6. Plan quota limits (members/trainers/branches per plan) NOT implemented — needs V9
+6. Plan quota limits (members/trainers/branches per plan) NOT enforced — `Organization.max_members` is stored but never checked at write time
 7. `/api/notifications` backend feed unused by frontend UI
 8. Membership renewal/cancel/refund are date-field edits, not dedicated workflows
 9. No monitoring/alerting configured (health endpoint exists; add uptime ping)

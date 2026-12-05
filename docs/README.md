@@ -37,6 +37,7 @@ Root [`README.md`](../README.md) is the entry point — overview, stack, setup, 
 - [Identity/routing audit](release/IDENTITY_EMAIL_ROLE_ROUTING_AUDIT.md) — wrong-dashboard + Failed-to-fetch root cause and fix
 - [Google auth audit](release/IDENTITY_EMAIL_GOOGLE_AUTH_AUDIT.md) — sign-in latency, dedup, degraded-identity handling
 - [Round 19 performance audit](release/ROUND_19_PERFORMANCE_AUDIT.md) — bundle/runtime baseline, measured fixes
+- [Final project closure report](release/FINAL_PROJECT_CLOSURE_REPORT.md) — release-quality audit, test evidence, verdict
 
 ## Feature & integration references
 - [API integration matrix](integration/API_INTEGRATION_MATRIX.md)
