@@ -19,6 +19,8 @@ vi.mock("../../../lib/services", () => ({
     dietPlans: vi.fn().mockRejectedValue(new Error("skip")),
     classes: vi.fn().mockRejectedValue(new Error("skip")),
     classBookings: vi.fn().mockRejectedValue(new Error("skip")),
+    membership: vi.fn().mockRejectedValue(new Error("skip")),
+    purchase: vi.fn().mockRejectedValue(new Error("skip")),
     bookClass: vi.fn(),
     cancelBooking: vi.fn()
   },
@@ -113,5 +115,27 @@ describe("MemberPortal error classification", () => {
     expect(screen.getByText("₹1,499")).toBeInTheDocument();
     expect(screen.queryByText(/OFF/)).not.toBeInTheDocument();
     expect(screen.queryByText(/line-through/)).not.toBeInTheDocument();
+  });
+
+  it("shows the suspension banner and keeps billing sections for suspended members", async () => {
+    memberMock.mockResolvedValue({ name: "Asha", membership_type: "Monthly", status: "Suspended" });
+    const { memberPortalService } = await import("../../../lib/services");
+    memberPortalService.membership.mockResolvedValueOnce({
+      account_status: "SUSPENDED",
+      suspension_reason: "dues pending",
+      expiry_date: "2026-01-01",
+      membership_valid: true
+    });
+    planService.catalog.mockResolvedValueOnce([{
+      id: "p3", name: "Renewal Plan", price: 999, currency: "INR",
+      offerActive: false, payablePrice: 999, duration_value: 1, duration_unit: "month"
+    }]);
+    render(<MemberPortal />);
+    await waitFor(() => expect(screen.getByText(/account suspended/i)).toBeInTheDocument());
+    expect(screen.getByText(/dues pending/)).toBeInTheDocument();
+    // Billing/plans stay reachable; gym features are hidden.
+    expect(screen.getByText("Membership Plans")).toBeInTheDocument();
+    expect(screen.queryByText("Book a Class")).not.toBeInTheDocument();
+    expect(screen.queryByText("Workout Plan")).not.toBeInTheDocument();
   });
 });

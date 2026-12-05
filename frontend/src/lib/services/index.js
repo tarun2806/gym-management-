@@ -37,7 +37,17 @@ const memberService = {
   remove: async (scope, id) => {
     await api(`/api/members/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("members");
-  }
+  },
+  subscribe: (scope, id, data) => api(`/api/members/${id}/subscription`, {
+    method: "POST", scope: toScope(scope), body: data
+  }),
+  suspend: (scope, id, reason) => api(`/api/members/${id}/suspend`, {
+    method: "POST", scope: toScope(scope), body: { reason }
+  }),
+  reactivate: (scope, id) => api(`/api/members/${id}/reactivate`, {
+    method: "POST", scope: toScope(scope), body: {}
+  }),
+  unmapped: (scope) => api("/api/members/unmapped", { scope: toScope(scope) })
 };
 const trainerService = {
   list: (scope) => cached(scopeKey("trainers", scope), LIST_TTL_MS, async () => {
@@ -134,7 +144,11 @@ const paymentService = {
       body: data
     });
     return String(row.id);
-  }
+  },
+  verify: (scope, id, transactionRef) => api(`/api/payments/${id}/verify`, {
+    method: "POST", scope: toScope(scope), body: { transaction_ref: transactionRef }
+  }),
+  summary: (scope) => api("/api/payments/summary", { scope: toScope(scope) })
 };
 const equipmentService = {
   list: (scope) => cached(scopeKey("equipment", scope), LIST_TTL_MS, async () => {
@@ -286,6 +300,8 @@ const memberPortalService = {
   dietPlans: () => api("/api/me/diet-plans"),
   classes: () => api("/api/me/classes"),
   classBookings: () => api("/api/me/class-bookings"),
+  membership: () => api("/api/me/membership"),
+  purchase: (data) => api("/api/me/membership/purchase", { method: "POST", body: data }),
   bookClass: (classId) => api(`/api/me/class-bookings/${classId}/book`, { method: "POST" }),
   cancelBooking: (bookingId) => api(`/api/me/class-bookings/${bookingId}/cancel`, { method: "POST" })
 };

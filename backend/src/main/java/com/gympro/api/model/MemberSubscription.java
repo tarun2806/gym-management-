@@ -67,6 +67,10 @@ public class MemberSubscription {
     @Column(name = "payment_id", length = 36)
     private String paymentId;
 
+    /** Lifecycle kind: new | renewal | upgrade | downgrade. */
+    @Column(nullable = false, length = 20)
+    private String kind = "new";
+
     @Column(name = "created_by", length = 36)
     private String createdBy;
 

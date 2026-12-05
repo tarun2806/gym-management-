@@ -62,6 +62,8 @@ export default function MemberPortal() {
   const [classes, setClasses] = useState(null);
   const [bookings, setBookings] = useState(null);
   const [plans, setPlans] = useState(null);
+  const [membership, setMembership] = useState(null);
+  const [buying, setBuying] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(null);
   const [bookingMsg, setBookingMsg] = useState(null);
   const [error, setError] = useState(null);
@@ -75,7 +77,7 @@ export default function MemberPortal() {
         if (cancelled) return;
         setMember(m);
         const scope = currentOrganization?.id ? { orgId: currentOrganization.id } : undefined;
-        const [att, pay, inv, wo, di, cl, bk, pl] = await Promise.allSettled([
+        const [att, pay, inv, wo, di, cl, bk, pl, mem] = await Promise.allSettled([
           memberPortalService.attendance(0),
           memberPortalService.payments(0),
           memberPortalService.invoices(),
@@ -83,7 +85,8 @@ export default function MemberPortal() {
           memberPortalService.dietPlans(),
           memberPortalService.classes(),
           memberPortalService.classBookings(),
-          planService.catalog(scope)
+          planService.catalog(scope),
+          memberPortalService.membership()
         ]);
         if (cancelled) return;
         if (att.status === "fulfilled") setAttendance(att.value);
@@ -94,6 +97,7 @@ export default function MemberPortal() {
         if (cl.status === "fulfilled") setClasses(cl.value);
         if (bk.status === "fulfilled") setBookings(bk.value);
         if (pl.status === "fulfilled") setPlans(pl.value);
+        if (mem.status === "fulfilled") setMembership(mem.value);
       } catch (e) {
         if (!cancelled) setError(describeError(e));
       } finally {
@@ -140,6 +144,23 @@ export default function MemberPortal() {
     }
   };
 
+  const suspended = membership?.account_status === "SUSPENDED";
+
+  const buyPlan = async (planId) => {
+    setBuying(planId);
+    setBookingMsg(null);
+    try {
+      const res = await memberPortalService.purchase({ plan_id: planId, payment_method: "upi" });
+      setBookingMsg({ ok: true, text: `Payment request recorded (₹${res.amount ?? ""}). Complete payment at the front desk — your membership activates once the gym verifies it.` });
+      const pay = await memberPortalService.payments(0);
+      setPayments(pay);
+    } catch (e) {
+      setBookingMsg({ ok: false, text: describeError(e) });
+    } finally {
+      setBuying(null);
+    }
+  };
+
   const attItems = attendance?.items ?? [];
   const thisMonth = attItems.filter((a) => {
     const d = a.check_in ? new Date(a.check_in) : null;
@@ -159,13 +180,23 @@ export default function MemberPortal() {
       {error && <div className="rounded-lg bg-red-50 p-4 text-red-700">
         {error}
       </div>}
+      {suspended && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-bold text-amber-800">Account suspended</p>
+          <p className="mt-1 text-sm text-amber-700">
+            {membership?.suspension_reason ? `${membership.suspension_reason}. ` : ""}
+            Gym features are paused. Renew a membership below to restore access — your history and payments are safe.
+          </p>
+        </div>
+      )}
       {member && (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             <Field label="Name" value={member.name} />
             <Field label="Membership" value={member.membership_type} />
             <Field label="Plan" value={member.plan_name} />
-            <Field label="Status" value={member.status} />
+            <Field label="Status" value={membership?.account_status === "SUSPENDED" ? "Suspended" : member.status} />
+            <Field label="Membership valid until" value={membership?.expiry_date || member.expiry_date} />
             <Field label="Start date" value={member.start_date} />
             <Field label="Expiry date" value={member.expiry_date} />
             <Field label="Phone" value={member.phone} />
@@ -188,7 +219,7 @@ export default function MemberPortal() {
                     <div key={p.id} className="min-w-0 rounded-xl border border-slate-200 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <p className="break-words font-semibold text-slate-900">{p.name}</p>
-                        {p.is_featured && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700">Featured</span>}
+                        {p.is_featured && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-700">Featured</span>}
                       </div>
                       {p.short_description && <p className="mt-1 break-words text-sm text-slate-500">{p.short_description}</p>}
                       <div className="mt-3">
@@ -210,6 +241,18 @@ export default function MemberPortal() {
                           Offer valid{p.offer_end_at ? ` until ${new Date(p.offer_end_at).toLocaleDateString("en-IN")}` : ""}
                         </p>
                       )}
+                      {!(p.member_capacity > 1) && (
+                        <button
+                          onClick={() => buyPlan(p.id)}
+                          disabled={buying === p.id}
+                          className="mt-3 w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-40"
+                        >
+                          {buying === p.id ? "Recording…" : "Pay at front desk"}
+                        </button>
+                      )}
+                      {(p.member_capacity > 1) && (
+                        <p className="mt-3 text-[11px] font-semibold text-slate-400">Enquire at the front desk for couple/family enrollment.</p>
+                      )}
                     </div>
                   );
                 })}
@@ -230,7 +273,7 @@ export default function MemberPortal() {
             )}
           </Section>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          {!suspended && <div className="grid gap-6 lg:grid-cols-2">
             <Section title="Workout Plan">
               {!workouts ? <Empty text="Workout plans unavailable." /> : workouts.length === 0 ? <Empty text="No workout plan assigned yet." /> : workouts.map((w) => (
                 <div key={w.id} className="mb-3 min-w-0 last:mb-0">
@@ -253,11 +296,11 @@ export default function MemberPortal() {
                 </div>
               ))}
             </Section>
-          </div>
+          </div>}
 
-          {bookingMsg && <div className={`rounded-lg p-3 text-sm font-semibold ${bookingMsg.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{bookingMsg.text}</div>}
+          {bookingMsg && <div className={`rounded-lg p-3 text-sm font-semibold ${bookingMsg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{bookingMsg.text}</div>}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          {!suspended && <div className="grid gap-6 lg:grid-cols-2">
             <Section title="My Bookings">
               {!bookings ? <Empty text="Bookings unavailable." /> : bookings.length === 0 ? <Empty text="No class bookings yet." /> : (
                 <ul className="divide-y divide-slate-100 text-sm">
@@ -294,7 +337,7 @@ export default function MemberPortal() {
                           {c.capacity > 0 ? ` · ${c.enrolled ?? 0}/${c.capacity}` : ""}
                         </p>
                       </div>
-                      {booked ? <span className="shrink-0 text-xs font-bold text-green-600">Booked</span> : <button
+                      {booked ? <span className="shrink-0 text-xs font-bold text-emerald-600">Booked</span> : <button
                         onClick={() => bookClass(c.id)}
                         disabled={bookingBusy === c.id || full}
                         className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-40"
@@ -304,7 +347,7 @@ export default function MemberPortal() {
                 </ul>
               )}
             </Section>
-          </div>
+          </div>}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Section title="Payments">

@@ -67,6 +67,23 @@ public class Payment {
     @Column(name = "request_hash", length = 64)
     private String requestHash;
 
+    @Column(name = "verified_by", length = 36)
+    private String verifiedBy;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
+
+    @Column(name = "member_subscription_id", length = 36)
+    private String memberSubscriptionId;
+
+    /** True for owner-confirmed pre-GymPro payments — excluded from current-period revenue. */
+    @Column(name = "is_historical", nullable = false)
+    private boolean historical = false;
+
+    /** Original payment date for historical confirmations; null = recorded-at time. */
+    @Column(name = "paid_at")
+    private java.time.LocalDateTime paidAt;
+
     @Column(name = "created_at")
     private Instant createdAt;
 }

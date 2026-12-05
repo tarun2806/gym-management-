@@ -7,10 +7,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, String> {
+    List<Payment> findByOrganizationId(String organizationId);
     Page<Payment> findByOrganizationIdOrderByCreatedAtDesc(String organizationId, Pageable pageable);
     Page<Payment> findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(String organizationId, String branchId, Pageable pageable);
     Page<Payment> findByMemberIdOrderByCreatedAtDesc(String memberId, Pageable pageable);

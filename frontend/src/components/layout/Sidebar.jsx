@@ -11,6 +11,7 @@ import {
   CreditCard,
   BarChart,
   Clipboard,
+  ClipboardCheck,
   Shield,
   LayoutDashboard,
   UserCheck,
@@ -51,6 +52,7 @@ const SIDEBAR_GROUPS = [
     label: "Finance",
     items: [
       { name: "Payments", href: "/payments", icon: CreditCard, cap: "payments" },
+      { name: "Reconciliation", href: "/reconciliation", icon: ClipboardCheck, cap: "payments" },
       { name: "Billing", href: "/billing", icon: Receipt, cap: "payments" },
       { name: "Expenses", href: "/expenses", icon: Wallet, cap: "reports" },
       { name: "Payroll", href: "/payroll", icon: Landmark, cap: "admin" }
@@ -69,8 +71,10 @@ const SIDEBAR_GROUPS = [
 ];
 
 const itemClass = (active) =>
-  `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-    active ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
+  `relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+    active
+      ? "bg-white/10 text-white before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-brand-400"
+      : "text-slate-400 hover:bg-white/5 hover:text-white"
   }`;
 
 const Sidebar = ({ onClose }) => {
@@ -90,10 +94,10 @@ const Sidebar = ({ onClose }) => {
   })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="relative flex h-full w-64 flex-col border-r border-white/10 bg-ink-900 text-white">
-      <div className="relative z-10 flex h-16 items-center justify-between border-b border-white/10 px-4">
+    <div className="relative flex h-full w-64 flex-col border-r border-white/[0.06] bg-ink-900 text-white">
+      <div className="relative z-10 flex h-16 items-center justify-between border-b border-white/[0.06] px-4">
         <div className="flex items-center gap-2.5">
-          <img src={emblem} alt="GymPro" className="h-9 w-9 rounded-xl object-cover" />
+          <img src={emblem} alt="GymPro" className="h-9 w-9 rounded-xl object-cover ring-1 ring-white/10" />
           <div>
             <p className="font-display text-[15px] font-semibold leading-none">GymPro</p>
             <p className="mt-1 text-[11px] font-medium capitalize text-slate-500">{orgRole?.replaceAll("_", " ") || "Signed in"}</p>
@@ -150,9 +154,9 @@ const Sidebar = ({ onClose }) => {
         </div>
       </nav>
 
-      <div className="relative z-10 border-t border-white/10 p-3">
+      <div className="relative z-10 border-t border-white/[0.06] p-3">
         <div className="mb-2 flex items-center gap-3 rounded-xl px-2 py-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-xs font-semibold">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600/90 text-xs font-semibold text-white ring-1 ring-white/10">
             {user?.username?.substring(0, 2).toUpperCase() || "GP"}
           </div>
           <div className="min-w-0">
@@ -162,7 +166,7 @@ const Sidebar = ({ onClose }) => {
         </div>
         <button
           onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-white/5"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/5 hover:text-white"
         >
           <LogOut className="h-4 w-4" />
           Log out

@@ -26,6 +26,7 @@ import { resolveHomeTarget } from "./lib/homeRouting";
 const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
 const MemberPortal = lazy(() => import("./pages/portal/MemberPortal"));
 const Members = lazy(() => import("./pages/members/Members"));
+const Reconciliation = lazy(() => import("./pages/members/Reconciliation"));
 const Classes = lazy(() => import("./pages/classes/Classes"));
 const Trainers = lazy(() => import("./pages/trainers/Trainers"));
 const Equipment = lazy(() => import("./pages/inventory/Equipment"));
@@ -176,6 +177,12 @@ function App() {
     path="/payments"
     element={<ProtectedRoute requiredCapability="payments">
                           <Payments />
+                        </ProtectedRoute>}
+  />
+                    <Route
+    path="/reconciliation"
+    element={<ProtectedRoute requiredCapability="payments">
+                          <Reconciliation />
                         </ProtectedRoute>}
   />
                     <Route

@@ -54,6 +54,18 @@ public class Member {
     @Column(name = "expiry_date")
     private LocalDate expiryDate;
 
+    @Column(name = "account_status", nullable = false, length = 20)
+    private String accountStatus = "ACTIVE";
+
+    @Column(name = "suspension_reason", length = 500)
+    private String suspensionReason;
+
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Column(name = "suspended_by", length = 36)
+    private String suspendedBy;
+
     @Column(name = "user_id", length = 36)
     private String userId;
 

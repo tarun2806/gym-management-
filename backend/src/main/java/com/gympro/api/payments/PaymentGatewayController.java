@@ -1,9 +1,15 @@
 package com.gympro.api.payments;
 
 import com.gympro.api.auth.OrgContextService;
+import com.gympro.api.members.MemberLifecycleService;
+import com.gympro.api.model.Member;
+import com.gympro.api.model.MemberSubscription;
+import com.gympro.api.model.MembershipPlan;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.model.Payment;
+import com.gympro.api.plans.PlanPricing;
 import com.gympro.api.repository.MemberRepository;
+import com.gympro.api.repository.MembershipPlanRepository;
 import com.gympro.api.repository.PaymentRepository;
 import com.razorpay.Order;
 import com.razorpay.RazorpayClient;
@@ -39,6 +45,8 @@ public class PaymentGatewayController {
 
     private final PaymentRepository paymentRepository;
     private final MemberRepository memberRepository;
+    private final MembershipPlanRepository planRepository;
+    private final MemberLifecycleService lifecycle;
     private final OrgContextService orgContext;
     private final RazorpayClient razorpay;
     private final String webhookSecret;
@@ -46,12 +54,16 @@ public class PaymentGatewayController {
 
     public PaymentGatewayController(PaymentRepository paymentRepository,
                                     MemberRepository memberRepository,
+                                    MembershipPlanRepository planRepository,
+                                    MemberLifecycleService lifecycle,
                                     OrgContextService orgContext,
                                     @Value("${razorpay.key-id:}") String keyId,
                                     @Value("${razorpay.key-secret:}") String keySecret,
                                     @Value("${razorpay.webhook-secret:}") String webhookSecret) {
         this.paymentRepository = paymentRepository;
         this.memberRepository = memberRepository;
+        this.planRepository = planRepository;
+        this.lifecycle = lifecycle;
         this.orgContext = orgContext;
         this.webhookSecret = webhookSecret;
         this.keySecret = keySecret;
@@ -159,6 +171,33 @@ public class PaymentGatewayController {
             p.setRazorpayOrderId(orderId);
             p.setRazorpayPaymentId(paymentId);
             p.setCreatedAt(Instant.now());
+
+            // Optional membership purchase: when plan_id is supplied the
+            // captured amount must equal the server-computed payable price —
+            // client-side prices are never trusted.
+            String planId = str(body, "plan_id");
+            if (planId != null && !planId.isBlank() && p.getMemberId() != null) {
+                MembershipPlan plan = planRepository.findById(planId)
+                        .filter(pl -> orgId.equals(pl.getOrganizationId()))
+                        .filter(pl -> "active".equals(pl.getStatus()))
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST, "plan not available"));
+                BigDecimal payable = PlanPricing.payablePrice(plan, Instant.now());
+                if (payable == null || payable.compareTo(p.getAmount()) != 0) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "amount_mismatch: expected " + payable);
+                }
+                Member member = memberRepository.findById(p.getMemberId())
+                        .filter(mm -> orgId.equals(mm.getOrganizationId()))
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST, "member not found"));
+                p.setType("membership");
+                p.setPlanId(plan.getId());
+                p.setPlanName(plan.getName());
+                MemberSubscription sub = lifecycle.activate(member, plan, p.getId(),
+                        orgContext.principal().uid(), null);
+                p.setMemberSubscriptionId(sub.getId());
+            }
             paymentRepository.save(p);
             return ResponseEntity.ok(Map.of("paymentId", p.getId(), "status", "verified"));
         } catch (RazorpayException e) {

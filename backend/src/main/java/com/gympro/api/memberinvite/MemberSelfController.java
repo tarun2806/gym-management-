@@ -1,9 +1,14 @@
 package com.gympro.api.memberinvite;
 
 import com.gympro.api.auth.OrgContextService;
+import com.gympro.api.members.MemberLifecycleService;
 import com.gympro.api.model.ClassBooking;
 import com.gympro.api.model.GymClass;
 import com.gympro.api.model.Member;
+import com.gympro.api.model.MemberSubscription;
+import com.gympro.api.model.MembershipPlan;
+import com.gympro.api.model.Payment;
+import com.gympro.api.plans.PlanPricing;
 import com.gympro.api.repository.*;
 import com.gympro.api.security.AppUserPrincipal;
 import org.springframework.data.domain.Page;
@@ -37,6 +42,9 @@ public class MemberSelfController {
     private final DietPlanRepository dietRepo;
     private final GymClassRepository classRepo;
     private final ClassBookingRepository bookingRepo;
+    private final MemberSubscriptionRepository subscriptionRepo;
+    private final MembershipPlanRepository planRepo;
+    private final MemberLifecycleService lifecycle;
     private final OrgContextService orgContext;
 
     public MemberSelfController(MemberRepository memberRepo,
@@ -47,6 +55,9 @@ public class MemberSelfController {
                                 DietPlanRepository dietRepo,
                                 GymClassRepository classRepo,
                                 ClassBookingRepository bookingRepo,
+                                MemberSubscriptionRepository subscriptionRepo,
+                                MembershipPlanRepository planRepo,
+                                MemberLifecycleService lifecycle,
                                 OrgContextService orgContext) {
         this.memberRepo = memberRepo;
         this.attendanceRepo = attendanceRepo;
@@ -56,6 +67,9 @@ public class MemberSelfController {
         this.dietRepo = dietRepo;
         this.classRepo = classRepo;
         this.bookingRepo = bookingRepo;
+        this.subscriptionRepo = subscriptionRepo;
+        this.planRepo = planRepo;
+        this.lifecycle = lifecycle;
         this.orgContext = orgContext;
     }
 
@@ -63,6 +77,93 @@ public class MemberSelfController {
         AppUserPrincipal p = orgContext.principal();
         return memberRepo.findByUserId(p.uid())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no linked member record"));
+    }
+
+    /**
+     * Suspended accounts keep login and billing access but lose gym features.
+     * Reads of their own payments/invoices/membership stay open — that is the
+     * restricted renewal portal the suspension flow depends on.
+     */
+    private void requireActiveAccount(Member m) {
+        if ("SUSPENDED".equals(m.getAccountStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "account_suspended");
+        }
+    }
+
+    // ── membership self-service ───────────────────────────────────────────
+
+    /** Current membership + account state for the portal header/cards. */
+    @GetMapping("/membership")
+    public Map<String, Object> membership() {
+        Member m = myMember();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("account_status", m.getAccountStatus() != null ? m.getAccountStatus() : "ACTIVE");
+        out.put("suspension_reason", m.getSuspensionReason() != null ? m.getSuspensionReason() : "");
+        out.put("plan_id", m.getPlanId() != null ? m.getPlanId() : "");
+        out.put("plan_name", m.getPlanName() != null ? m.getPlanName() : "");
+        out.put("start_date", m.getStartDate() != null ? m.getStartDate().toString() : "");
+        out.put("expiry_date", m.getExpiryDate() != null ? m.getExpiryDate().toString() : "");
+        out.put("membership_valid", lifecycle.hasValidMembership(m));
+        MemberSubscription current = subscriptionRepo
+                .findByMemberIdOrderByCreatedAtDesc(m.getId()).stream()
+                .filter(s -> "active".equals(s.getStatus())).findFirst().orElse(null);
+        if (current != null) {
+            Map<String, Object> sub = new LinkedHashMap<>();
+            sub.put("id", current.getId());
+            sub.put("kind", current.getKind());
+            sub.put("price", current.getPrice());
+            sub.put("original_price", current.getOriginalPrice());
+            sub.put("discount_amount", current.getDiscountAmount());
+            sub.put("offer_title", current.getOfferTitle());
+            sub.put("currency", current.getCurrency());
+            sub.put("start_date", current.getStartDate() != null ? current.getStartDate().toString() : "");
+            sub.put("end_date", current.getEndDate() != null ? current.getEndDate().toString() : "");
+            out.put("subscription", sub);
+        }
+        return out;
+    }
+
+    /**
+     * Member-initiated purchase of an org plan via an offline method
+     * (cash/QR/UPI at the front desk). Always creates a PENDING payment —
+     * staff verification via /api/payments/{id}/verify activates the
+     * membership. The payable amount is computed server-side; the client
+     * cannot influence it. Online payment goes through the Razorpay
+     * create-order/verify gateway instead.
+     */
+    @PostMapping("/membership/purchase")
+    @Transactional
+    public Map<String, Object> purchase(@RequestBody Map<String, Object> body) {
+        Member m = myMember();
+        // No account gate here: purchasing is the billing/renewal path that
+        // reactivates a suspended member — it must stay reachable.
+        String planId = body.get("plan_id") != null ? body.get("plan_id").toString() : null;
+        if (planId == null || planId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "plan_id is required");
+        }
+        MembershipPlan plan = planRepo.findById(planId)
+                .filter(p -> m.getOrganizationId().equals(p.getOrganizationId()))
+                .filter(p -> "active".equals(p.getStatus()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "plan not found"));
+        if (plan.getMemberCapacity() != null && plan.getMemberCapacity() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "multi_member_plan: couple/family plans require staff enrollment");
+        }
+        String method = body.get("payment_method") != null
+                ? body.get("payment_method").toString() : "qr";
+        if (!List.of("cash", "qr", "upi", "other").contains(method)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid payment_method");
+        }
+        Payment p = lifecycle.recordPurchase(m.getOrganizationId(), null, m, plan,
+                method,
+                body.get("transaction_ref") != null ? body.get("transaction_ref").toString() : null,
+                null, false, null);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("payment_id", p.getId());
+        out.put("status", p.getStatus());
+        out.put("amount", p.getAmount());
+        out.put("payable_price", PlanPricing.payablePrice(plan, Instant.now()));
+        return out;
     }
 
     @GetMapping("/attendance")
@@ -108,12 +209,14 @@ public class MemberSelfController {
     @GetMapping("/workout-plans")
     public List<Map<String, Object>> workoutPlans() {
         Member m = myMember();
+        requireActiveAccount(m);
         return workoutRepo.findByMemberId(m.getId()).stream().map(this::workoutView).toList();
     }
 
     @GetMapping("/diet-plans")
     public List<Map<String, Object>> dietPlans() {
         Member m = myMember();
+        requireActiveAccount(m);
         return dietRepo.findByMemberId(m.getId()).stream().map(this::dietView).toList();
     }
 
@@ -123,6 +226,7 @@ public class MemberSelfController {
     @GetMapping("/classes")
     public List<Map<String, Object>> classes() {
         Member m = myMember();
+        requireActiveAccount(m);
         var membership = orgContext.requireMembership(m.getOrganizationId());
         String branch = orgContext.readBranchScope(membership);
         return classRepo.findByOrganizationId(m.getOrganizationId()).stream()
@@ -152,6 +256,7 @@ public class MemberSelfController {
     @Transactional
     public Map<String, Object> book(@PathVariable String classId) {
         Member m = myMember();
+        requireActiveAccount(m);
         GymClass c = classRepo.findByIdForUpdate(classId)
                 .filter(x -> x.getOrganizationId().equals(m.getOrganizationId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "class not found"));
@@ -185,6 +290,7 @@ public class MemberSelfController {
     @Transactional
     public Map<String, Object> cancelBooking(@PathVariable String bookingId) {
         Member m = myMember();
+        requireActiveAccount(m);
         ClassBooking b = bookingRepo.findById(bookingId)
                 .filter(x -> x.getOrganizationId().equals(m.getOrganizationId()))
                 .filter(x -> x.getMemberId().equals(m.getId()))

@@ -31,7 +31,8 @@ vi.mock("../../../lib/services", () => ({
     createAccount: (...a) => inviteCreateAccount(...a),
     preview: vi.fn()
   },
-  trainerService: { list: vi.fn().mockResolvedValue([]) }
+  trainerService: { list: vi.fn().mockResolvedValue([]) },
+  planService: { list: vi.fn().mockResolvedValue([]) }
 }));
 
 vi.mock("../../../lib/api", () => ({
