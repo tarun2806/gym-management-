@@ -54,6 +54,7 @@ frontend/test-results/
 # Local database dumps and backups
 backups/
 *.sql
+!backend/src/main/resources/db/migration/*.sql
 *.sql.gz
 *.dump
 
