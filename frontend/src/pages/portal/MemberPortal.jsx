@@ -5,22 +5,31 @@ import { memberPortalService } from "../../lib/services";
 import { ApiError } from "../../lib/api";
 
 const Field = ({ label, value }) => (
-  <div className="surface-card p-5">
-    <p className="text-sm text-slate-500">{label}</p>
-    <p className="text-lg font-semibold text-slate-900">{value || "—"}</p>
+  <div className="surface-card flex h-full min-w-0 flex-col p-5">
+    <p className="label-caps">{label}</p>
+    <p className="mt-1.5 break-words text-base font-semibold leading-snug text-slate-900">{value || "—"}</p>
+  </div>
+);
+
+const Stat = ({ label, value }) => (
+  <div className="surface-card flex h-full min-w-0 items-center justify-between gap-4 p-5">
+    <div className="min-w-0">
+      <p className="label-caps">{label}</p>
+      <p className="mt-1.5 truncate text-2xl font-bold text-slate-900">{value ?? "—"}</p>
+    </div>
   </div>
 );
 
 const Section = ({ title, children }) => (
-  <div className="surface-card">
-    <div className="border-b border-slate-100 px-5 py-3">
+  <div className="surface-card flex h-full min-w-0 flex-col">
+    <div className="border-b border-slate-100 px-5 py-3.5">
       <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
     </div>
-    <div className="p-5">{children}</div>
+    <div className="flex-1 p-5">{children}</div>
   </div>
 );
 
-const Empty = ({ text }) => <p className="text-sm text-gray-400">{text}</p>;
+const Empty = ({ text }) => <p className="py-2 text-sm text-slate-400">{text}</p>;
 
 // Turn raw fetch/API failures into messages that distinguish an unreachable
 // backend from auth and HTTP errors — "Failed to fetch" alone told the user
@@ -133,10 +142,10 @@ export default function MemberPortal() {
   }).length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
+    <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div>
         <h1 className="page-title">Member Portal</h1>
-        <p className="mt-1 text-gray-500">
+        <p className="page-subtitle break-words">
           {currentOrganization?.name ?? "Your gym"}
           {currentBranch?.name ? ` — ${currentBranch.name}` : ""}
         </p>
@@ -146,7 +155,7 @@ export default function MemberPortal() {
       </div>}
       {member && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             <Field label="Name" value={member.name} />
             <Field label="Membership" value={member.membership_type} />
             <Field label="Plan" value={member.plan_name} />
@@ -158,30 +167,19 @@ export default function MemberPortal() {
             <Field label="Trainer" value={member.trainer_name ? `${member.trainer_name}${member.trainer_specialization ? ` — ${member.trainer_specialization}` : ""}` : ""} />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border bg-white p-5">
-              <p className="text-sm text-gray-500">Visits this month</p>
-              <p className="text-2xl font-bold text-gray-900">{attendance ? thisMonth : "—"}</p>
-            </div>
-            <div className="rounded-xl border bg-white p-5">
-              <p className="text-sm text-gray-500">Total visits</p>
-              <p className="text-2xl font-bold text-gray-900">{attendance ? attendance.total ?? attItems.length : "—"}</p>
-            </div>
-            <div className="rounded-xl border bg-white p-5">
-              <p className="text-sm text-gray-500">Outstanding invoices</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {invoices ? invoices.filter((i) => i.status !== "paid").length : "—"}
-              </p>
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Stat label="Visits this month" value={attendance ? thisMonth : "—"} />
+            <Stat label="Total visits" value={attendance ? attendance.total ?? attItems.length : "—"} />
+            <Stat label="Outstanding invoices" value={invoices ? invoices.filter((i) => i.status !== "paid").length : "—"} />
           </div>
 
           <Section title="Recent Attendance">
             {!attendance ? <Empty text="Attendance unavailable." /> : attItems.length === 0 ? <Empty text="No attendance records yet." /> : (
-              <ul className="divide-y text-sm">
+              <ul className="divide-y divide-slate-100 text-sm">
                 {attItems.slice(0, 10).map((a) => (
-                  <li key={a.id} className="flex justify-between py-2">
-                    <span className="text-gray-700">{a.check_in ? new Date(a.check_in).toLocaleString("en-IN") : "—"}</span>
-                    <span className="text-gray-500">{a.check_out ? `out ${new Date(a.check_out).toLocaleTimeString("en-IN")}` : "checked in"} · {a.status}</span>
+                  <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <span className="min-w-0 break-words font-medium text-slate-700">{a.check_in ? new Date(a.check_in).toLocaleString("en-IN") : "—"}</span>
+                    <span className="shrink-0 text-slate-500">{a.check_out ? `out ${new Date(a.check_out).toLocaleTimeString("en-IN")}` : "checked in"} · {a.status}</span>
                   </li>
                 ))}
               </ul>
@@ -191,10 +189,10 @@ export default function MemberPortal() {
           <div className="grid gap-6 lg:grid-cols-2">
             <Section title="Workout Plan">
               {!workouts ? <Empty text="Workout plans unavailable." /> : workouts.length === 0 ? <Empty text="No workout plan assigned yet." /> : workouts.map((w) => (
-                <div key={w.id} className="mb-3 last:mb-0">
-                  <p className="font-semibold text-gray-900">{w.name || "Workout plan"}</p>
-                  {w.objective && <p className="text-sm text-gray-500">{w.objective}</p>}
-                  <p className="text-xs text-gray-400">
+                <div key={w.id} className="mb-3 min-w-0 last:mb-0">
+                  <p className="break-words font-semibold text-slate-900">{w.name || "Workout plan"}</p>
+                  {w.objective && <p className="break-words text-sm text-slate-500">{w.objective}</p>}
+                  <p className="text-xs text-slate-400">
                     {[w.level, w.weeks ? `${w.weeks} weeks` : null, w.days_per_week ? `${w.days_per_week} days/week` : null].filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -202,9 +200,9 @@ export default function MemberPortal() {
             </Section>
             <Section title="Diet Plan">
               {!diets ? <Empty text="Diet plans unavailable." /> : diets.length === 0 ? <Empty text="No diet plan assigned yet." /> : diets.map((d) => (
-                <div key={d.id} className="mb-3 last:mb-0">
-                  <p className="font-semibold text-gray-900">{d.date || "Diet plan"}</p>
-                  {d.description && <p className="text-sm text-gray-500">{d.description}</p>}
+                <div key={d.id} className="mb-3 min-w-0 last:mb-0">
+                  <p className="break-words font-semibold text-slate-900">{d.date || "Diet plan"}</p>
+                  {d.description && <p className="break-words text-sm text-slate-500">{d.description}</p>}
                   <p className="text-xs text-gray-400">
                     {[d.calories ? `${d.calories} kcal` : null, d.diet_preference, d.goals].filter(Boolean).join(" · ")}
                   </p>
@@ -218,21 +216,21 @@ export default function MemberPortal() {
           <div className="grid gap-6 lg:grid-cols-2">
             <Section title="My Bookings">
               {!bookings ? <Empty text="Bookings unavailable." /> : bookings.length === 0 ? <Empty text="No class bookings yet." /> : (
-                <ul className="divide-y text-sm">
+                <ul className="divide-y divide-slate-100 text-sm">
                   {bookings.map((b) => (
-                    <li key={b.id} className="flex items-center justify-between py-2">
-                      <div>
-                        <p className="font-semibold text-gray-900">{b.class_name || "Class"}</p>
-                        <p className="text-xs text-gray-400">
+                    <li key={b.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-slate-900">{b.class_name || "Class"}</p>
+                        <p className="break-words text-xs text-slate-400">
                           {[b.schedule_time, b.instructor, b.booked_date].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       {b.status === "booked" && <button
                         onClick={() => cancelBooking(b.id)}
                         disabled={bookingBusy === b.id}
-                        className="rounded-lg border border-red-200 px-3 py-1 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                        className="shrink-0 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-40"
                       >Cancel</button>}
-                      {b.status !== "booked" && <span className="text-xs text-gray-400">{b.status}</span>}
+                      {b.status !== "booked" && <span className="shrink-0 text-xs text-slate-400">{b.status}</span>}
                     </li>
                   ))}
                 </ul>
@@ -240,22 +238,22 @@ export default function MemberPortal() {
             </Section>
             <Section title="Book a Class">
               {!classes ? <Empty text="Class schedule unavailable." /> : classes.length === 0 ? <Empty text="No classes scheduled." /> : (
-                <ul className="divide-y text-sm">
+                <ul className="divide-y divide-slate-100 text-sm">
                   {classes.map((c) => {
                     const booked = bookings?.some((b) => b.class_id === c.id && b.status === "booked");
                     const full = c.capacity > 0 && (c.enrolled ?? 0) >= c.capacity;
-                    return <li key={c.id} className="flex items-center justify-between py-2">
-                      <div>
-                        <p className="font-semibold text-gray-900">{c.name}</p>
-                        <p className="text-xs text-gray-400">
+                    return <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-slate-900">{c.name}</p>
+                        <p className="break-words text-xs text-slate-400">
                           {[c.schedule_time, c.instructor, c.room].filter(Boolean).join(" · ")}
                           {c.capacity > 0 ? ` · ${c.enrolled ?? 0}/${c.capacity}` : ""}
                         </p>
                       </div>
-                      {booked ? <span className="text-xs font-bold text-green-600">Booked</span> : <button
+                      {booked ? <span className="shrink-0 text-xs font-bold text-green-600">Booked</span> : <button
                         onClick={() => bookClass(c.id)}
                         disabled={bookingBusy === c.id || full}
-                        className="rounded-lg bg-slate-900 px-3 py-1 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-40"
+                        className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-40"
                       >{full ? "Full" : "Book"}</button>}
                     </li>;
                   })}
@@ -264,36 +262,38 @@ export default function MemberPortal() {
             </Section>
           </div>
 
-          <Section title="Payments">
-            {!payments ? <Empty text="Payments unavailable." /> : payments.items?.length === 0 ? <Empty text="No payments yet." /> : (
-              <ul className="divide-y text-sm">
-                {payments.items.map((p) => (
-                  <li key={p.id} className="flex justify-between py-2">
-                    <span className="text-gray-700">{p.plan_name || p.type || "Payment"}</span>
-                    <span className="font-semibold text-gray-900">
-                      {p.amount != null ? `${p.amount}` : ""} {p.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Section title="Payments">
+              {!payments ? <Empty text="Payments unavailable." /> : payments.items?.length === 0 ? <Empty text="No payments yet." /> : (
+                <ul className="divide-y divide-slate-100 text-sm">
+                  {payments.items.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                      <span className="min-w-0 break-words font-medium text-slate-700">{p.plan_name || p.type || "Payment"}</span>
+                      <span className="shrink-0 font-semibold text-slate-900">
+                        {p.amount != null ? `${p.amount} · ` : ""}{p.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
 
-          <Section title="Invoices">
-            {!invoices ? <Empty text="Invoices unavailable." /> : invoices.length === 0 ? <Empty text="No invoices yet." /> : (
-              <ul className="divide-y text-sm">
-                {invoices.map((i) => (
-                  <li key={i.id} className="flex justify-between py-2">
-                    <span className="text-gray-700">{i.invoice_number || "Invoice"}</span>
-                    <span className="text-gray-500">
-                      {i.amount != null ? `${i.amount} · ` : ""}{i.status}
-                      {i.due_date ? ` · due ${i.due_date}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+            <Section title="Invoices">
+              {!invoices ? <Empty text="Invoices unavailable." /> : invoices.length === 0 ? <Empty text="No invoices yet." /> : (
+                <ul className="divide-y divide-slate-100 text-sm">
+                  {invoices.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                      <span className="min-w-0 break-words font-medium text-slate-700">{i.invoice_number || "Invoice"}</span>
+                      <span className="shrink-0 text-slate-500">
+                        {i.amount != null ? `${i.amount} · ` : ""}{i.status}
+                        {i.due_date ? ` · due ${i.due_date}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </div>
         </>
       )}
     </div>

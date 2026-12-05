@@ -208,7 +208,7 @@ export default function Enquiries() {
         )}
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
         {loading ? (
           <p className="p-6 text-sm text-slate-500">Loading enquiries…</p>
         ) : error ? (
@@ -221,7 +221,7 @@ export default function Enquiries() {
             {status || q ? "No enquiries match the current filters." : "No enquiries yet — submissions from the public contact form will appear here."}
           </p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
                 <th className="px-4 py-3">Applicant</th>
