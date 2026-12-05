@@ -31,6 +31,7 @@ public class MemberInvitationController {
     private final TrainerRepository trainerRepo;
     private final OrgContextService orgContext;
     private final EmailService emailService;
+    private final InviteTokenCipher tokenCipher;
 
     /** Roles that may be granted through an org invitation — never elevated. */
     private static final List<String> INVITABLE_ROLES = List.of("member", "staff", "trainer", "branch_manager");
@@ -41,7 +42,8 @@ public class MemberInvitationController {
                                       SystemLogRepository logRepo,
                                       TrainerRepository trainerRepo,
                                       OrgContextService orgContext,
-                                      EmailService emailService) {
+                                      EmailService emailService,
+                                      InviteTokenCipher tokenCipher) {
         this.inviteRepo = inviteRepo;
         this.memberRepo = memberRepo;
         this.membershipRepo = membershipRepo;
@@ -49,6 +51,7 @@ public class MemberInvitationController {
         this.trainerRepo = trainerRepo;
         this.orgContext = orgContext;
         this.emailService = emailService;
+        this.tokenCipher = tokenCipher;
     }
 
     private void audit(String orgId, String action, String detail) {
@@ -79,6 +82,7 @@ public class MemberInvitationController {
                     row.put("redeemed_at", i.getRedeemedAt() != null ? i.getRedeemedAt().toString() : "");
                     row.put("revoked_at", i.getRevokedAt() != null ? i.getRevokedAt().toString() : "");
                     row.put("created_at", i.getCreatedAt().toString());
+                    row.put("link_available", i.getInviteTokenEnc() != null);
                     return row;
                 })
                 .toList();
@@ -93,6 +97,7 @@ public class MemberInvitationController {
      * email_sent flag.
      */
     @PostMapping("/member-invitations")
+    @Transactional
     public Map<String, Object> invite(@RequestHeader("X-Org-Id") String orgId,
                                       @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId,
@@ -129,6 +134,22 @@ public class MemberInvitationController {
             branchId = orgContext.resolveBranchId(orgId, caller, body.get("branch_id"));
         }
 
+        // Dedupe: a still-valid pending invitation for the same member (or the
+        // same account-invite email+role) is reused — copying/sharing must
+        // never mint a second active token. Resend remains the explicit
+        // rotation path.
+        Instant now = Instant.now();
+        Optional<MemberInvitation> pending = "member".equals(role)
+                ? inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                        orgId, m.getId(), now)
+                : (inviteEmail != null && !inviteEmail.isBlank()
+                        ? inviteRepo.findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                                orgId, inviteEmail, role, now)
+                        : Optional.empty());
+        if (pending.isPresent()) {
+            return reusedInviteResponse(pending.get());
+        }
+
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String raw = "gympro_mem_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -142,7 +163,8 @@ public class MemberInvitationController {
         inv.setInviteRole(role);
         inv.setInviteEmail(inviteEmail);
         inv.setInvitedBy(orgContext.principal().uid());
-        inv.setExpiresAt(Instant.now().plus(INVITE_TTL_DAYS, ChronoUnit.DAYS));
+        inv.setExpiresAt(now.plus(INVITE_TTL_DAYS, ChronoUnit.DAYS));
+        inv.setInviteTokenEnc(tokenCipher.encrypt(raw));
         inviteRepo.save(inv);
         audit(orgId, "member.invite_created",
                 "invite=" + inv.getId() + " role=" + role + (m != null ? " member=" + m.getId() : ""));
@@ -154,7 +176,60 @@ public class MemberInvitationController {
         out.put("invite_link", emailService.inviteLink(raw));
         out.put("expires_at", inv.getExpiresAt().toString());
         out.put("email_sent", emailSent);
+        out.put("reused", false);
         return out;
+    }
+
+    /**
+     * Response for a deduplicated create: returns the existing pending invite
+     * with its recoverable token so the caller gets a working link without a
+     * new row. Legacy rows (pre-V15, no stored token) cannot be replayed —
+     * the caller must resend to rotate.
+     */
+    private Map<String, Object> reusedInviteResponse(MemberInvitation inv) {
+        String raw = tokenCipher.decrypt(inv.getInviteTokenEnc());
+        if (raw == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A pending invitation already exists for this member; use resend to generate a new link");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", inv.getId());
+        out.put("token", raw);
+        out.put("invite_link", emailService.inviteLink(raw));
+        out.put("expires_at", inv.getExpiresAt().toString());
+        out.put("email_sent", false);
+        out.put("reused", true);
+        return out;
+    }
+
+    /**
+     * Staff-facing: recover the raw token for an existing pending invitation
+     * so the client can rebuild the shareable link on its own domain.
+     * Creates nothing; legacy rows without stored token return 409.
+     */
+    @GetMapping("/member-invitations/{id}/link")
+    public Map<String, Object> link(@RequestHeader("X-Org-Id") String orgId,
+                                    @PathVariable String id) {
+        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+        MemberInvitation inv = inviteRepo.findById(id)
+                .filter(i -> i.getOrganizationId().equals(orgId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (inv.getRedeemedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "invitation already redeemed");
+        }
+        if (inv.getRevokedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.GONE, "invitation revoked");
+        }
+        if (!inv.getExpiresAt().isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE, "invitation expired");
+        }
+        String raw = tokenCipher.decrypt(inv.getInviteTokenEnc());
+        if (raw == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "link unavailable for this invitation; use resend to generate a new one");
+        }
+        return Map.of("id", inv.getId(), "token", raw,
+                "expires_at", inv.getExpiresAt().toString());
     }
 
     private boolean sendInviteEmail(MemberInvitation inv, String raw, Member m) {
@@ -183,6 +258,7 @@ public class MemberInvitationController {
         RANDOM.nextBytes(bytes);
         String raw = "gympro_mem_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         inv.setTokenHash(PlatformAdminController.sha256(raw));
+        inv.setInviteTokenEnc(tokenCipher.encrypt(raw));
         inv.setExpiresAt(Instant.now().plus(INVITE_TTL_DAYS, ChronoUnit.DAYS));
         inviteRepo.save(inv);
         audit(orgId, "member.invite_resent", "invite=" + id);

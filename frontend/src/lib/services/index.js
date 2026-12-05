@@ -170,6 +170,9 @@ const memberInviteService = {
     method: "POST",
     scope: toScope(scope)
   }),
+  link: (scope, id) => api(`/api/member-invitations/${id}/link`, {
+    scope: toScope(scope)
+  }),
   createAccount: (scope, data) => api("/api/member-invitations", {
     method: "POST",
     scope: toScope(scope),

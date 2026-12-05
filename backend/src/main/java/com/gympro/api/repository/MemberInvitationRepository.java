@@ -13,6 +13,11 @@ public interface MemberInvitationRepository extends JpaRepository<MemberInvitati
     Optional<MemberInvitation> findByTokenHash(String tokenHash);
     List<MemberInvitation> findByOrganizationIdOrderByCreatedAtDesc(String orgId);
 
+    Optional<MemberInvitation> findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+            String organizationId, String memberId, java.time.Instant now);
+    Optional<MemberInvitation> findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+            String organizationId, String inviteEmail, String inviteRole, java.time.Instant now);
+
     @Modifying
     @Query("UPDATE MemberInvitation i SET i.redeemedBy = :uid, i.redeemedAt = :now " +
            "WHERE i.id = :id AND i.redeemedAt IS NULL AND i.revokedAt IS NULL AND i.expiresAt > :now")

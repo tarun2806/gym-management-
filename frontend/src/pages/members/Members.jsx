@@ -3,6 +3,7 @@ import { UserPlus, Download  , Edit, Trash2, Eye, Phone, X, Mail, Shield, Shield
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberService, memberInviteService, trainerService } from "../../lib/services";
 import { api } from "../../lib/api";
+import { buildInviteLink } from "../../lib/inviteLink";
 import { Button, SearchInput, Card } from "../../components/ui";
 const Members = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -86,10 +87,39 @@ const Members = () => {
   };
   const copyToken = async () => {
     try {
-      await navigator.clipboard.writeText(issuedInvite.invite_link || issuedInvite.token);
+      await navigator.clipboard.writeText(buildInviteLink(issuedInvite.token));
       setCopied(true);
     } catch {
       setInviteError("Could not copy — select and copy the token manually.");
+    }
+  };
+  const handleCopyInviteLink = async (inv) => {
+    setInviteBusyId(inv.member_id || inv.id);
+    setInviteError(null);
+    try {
+      const res = await memberInviteService.link({ orgId }, inv.id);
+      await navigator.clipboard.writeText(buildInviteLink(res.token));
+      setNotice("Invitation link copied.");
+    } catch (error) {
+      setInviteError(error.message || "Could not retrieve the invitation link.");
+    } finally {
+      setInviteBusyId(null);
+    }
+  };
+  const handleResendInvite = async (inv) => {
+    const memberName = members.find((m) => m.id === inv.member_id)?.name || "member";
+    setInviteBusyId(inv.id);
+    setInviteError(null);
+    try {
+      const res = await memberInviteService.resend({ orgId }, inv.id);
+      setIssuedInvite({ ...res, memberName });
+      setCopied(false);
+      setNotice("Invitation resent with a fresh link.");
+      fetchInvitations();
+    } catch (error) {
+      setInviteError(error.message || "Failed to resend invitation");
+    } finally {
+      setInviteBusyId(null);
     }
   };
   const fetchMembers = async () => {
@@ -296,9 +326,22 @@ const Members = () => {
                   <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
                   <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.created_at).toLocaleDateString("en-IN")}</td>
                   <td className="px-6 py-3 text-right">
-                    {status === "Pending" && <button onClick={() => handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-100">
-                      <Ban className="h-3 w-3" /> Revoke
-                    </button>}
+                    {status === "Pending" && <div className="inline-flex items-center gap-1">
+                      <button
+                        onClick={() => handleCopyInviteLink(inv)}
+                        disabled={inviteBusyId === (inv.member_id || inv.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-100 disabled:opacity-40"
+                        title="Copy invitation link"
+                      >
+                        <Copy className="h-3 w-3" /> Copy link
+                      </button>
+                      <button onClick={() => handleResendInvite(inv)} disabled={inviteBusyId === inv.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-100 border border-slate-200 disabled:opacity-40">
+                        <Mail className="h-3 w-3" /> Resend
+                      </button>
+                      <button onClick={() => handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-100">
+                        <Ban className="h-3 w-3" /> Revoke
+                      </button>
+                    </div>}
                   </td>
                 </tr>;
               })}
@@ -679,7 +722,7 @@ const Members = () => {
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Invitation link</p>
-                <p className="text-xs font-mono text-slate-800 break-all select-all">{issuedInvite.invite_link || issuedInvite.token}</p>
+                <p className="text-xs font-mono text-slate-800 break-all select-all">{buildInviteLink(issuedInvite.token)}</p>
               </div>
               <p className="text-xs text-slate-500 mt-3">
                 The member opens the link (or enters the token under <span className="font-bold">Join a Gym</span>) after signing in.

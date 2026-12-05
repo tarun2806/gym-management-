@@ -8,6 +8,8 @@ import java.time.Instant;
 public class MemberInvitation {
     @Id private String id;
     @Column(name = "token_hash", nullable = false, unique = true, length = 64) private String tokenHash;
+    /** AES-GCM encrypted raw token — lets staff re-copy an existing link. NULL for pre-V15 rows. */
+    @Column(name = "invite_token_enc", length = 512) private String inviteTokenEnc;
     @Column(name = "organization_id", nullable = false) private String organizationId;
     @Column(name = "branch_id") private String branchId;
     @Column(name = "member_id") private String memberId;
@@ -23,6 +25,7 @@ public class MemberInvitation {
 
     public String getId() { return id; } public void setId(String v) { id = v; }
     public String getTokenHash() { return tokenHash; } public void setTokenHash(String v) { tokenHash = v; }
+    public String getInviteTokenEnc() { return inviteTokenEnc; } public void setInviteTokenEnc(String v) { inviteTokenEnc = v; }
     public String getOrganizationId() { return organizationId; } public void setOrganizationId(String v) { organizationId = v; }
     public String getBranchId() { return branchId; } public void setBranchId(String v) { branchId = v; }
     public String getMemberId() { return memberId; } public void setMemberId(String v) { memberId = v; }

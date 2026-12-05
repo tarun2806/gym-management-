@@ -10,3 +10,8 @@ spring:
     password: gympro
   flyway:
     enabled: true
+
+app:
+  # Local-only invite token encryption key (dev value, not a production secret).
+  # Production must set APP_INVITE_TOKEN_KEY to its own random 32-byte base64 key.
+  invite-token-key: ${APP_INVITE_TOKEN_KEY:RHJqM/dH9WEz1As6aQ5+ZFKOKiEPfrBaoRfbgkGvN5o=}

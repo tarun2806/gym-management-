@@ -44,6 +44,7 @@ class MemberInvitationTest {
     }
 
     private com.gympro.api.mail.EmailService emailService;
+    private com.gympro.api.memberinvite.InviteTokenCipher cipher;
 
     @BeforeEach
     void setUp() {
@@ -52,9 +53,11 @@ class MemberInvitationTest {
         memberShipRepo = mock(OrganizationMembershipRepository.class);
         logRepo = mock(SystemLogRepository.class);
         emailService = mock(com.gympro.api.mail.EmailService.class);
+        cipher = new com.gympro.api.memberinvite.InviteTokenCipher(
+                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
         controller = new MemberInvitationController(inviteRepo, memberRepo, memberShipRepo,
                 logRepo, mock(TrainerRepository.class), new OrgContextService(memberShipRepo, mock(BranchRepository.class), mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)),
-                emailService);
+                emailService, cipher);
     }
 
     @AfterEach
@@ -281,5 +284,115 @@ class MemberInvitationTest {
                 () -> controller.invite("org1", Map.of("role", "trainer")));
         assertEquals(403, ex.getStatusCode().value());
         verify(inviteRepo, never()).save(any());
+    }
+
+    // ── Round 21: duplicate prevention, encrypted token, link recovery ────
+
+    private static final String RAW2 = "gympro_mem_secondtoken";
+
+    private MemberInvitation pendingWithEnc(String raw) {
+        var i = invite(false, false, false);
+        i.setInviteTokenEnc(cipher.encrypt(raw));
+        return i;
+    }
+
+    @Test void createStoresEncryptedTokenThatDecryptsToRaw() {
+        login("uid-admin", "org1", "org_admin");
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.invite("org1", Map.of("member_id", "mem1"));
+        var saved = org.mockito.ArgumentCaptor.forClass(MemberInvitation.class);
+        verify(inviteRepo).save(saved.capture());
+        assertNotNull(saved.getValue().getInviteTokenEnc());
+        assertEquals(r.get("token"), cipher.decrypt(saved.getValue().getInviteTokenEnc()));
+        assertEquals(false, r.get("reused"));
+    }
+
+    @Test void createReusesPendingMemberInviteWithoutNewRow() {
+        login("uid-admin", "org1", "org_admin");
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                eq("org1"), eq("mem1"), any())).thenReturn(Optional.of(pendingWithEnc(RAW2)));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        var r = controller.invite("org1", Map.of("member_id", "mem1"));
+        assertEquals(true, r.get("reused"));
+        assertEquals(RAW2, r.get("token"));
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void createRejectsReusedLegacyInviteWithoutStoredToken() {
+        login("uid-admin", "org1", "org_admin");
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                eq("org1"), eq("mem1"), any())).thenReturn(Optional.of(invite(false, false, false)));
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> controller.invite("org1", Map.of("member_id", "mem1")));
+        assertEquals(409, ex.getStatusCode().value());
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void createDedupesAccountInviteByEmailAndRole() {
+        login("uid-admin", "org1", "org_admin");
+        var existing = accountInvite("trainer");
+        existing.setInviteTokenEnc(cipher.encrypt(RAW2));
+        when(inviteRepo.findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                eq("org1"), eq("t@x.com"), eq("trainer"), any())).thenReturn(Optional.of(existing));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        var r = controller.invite("org1", Map.of("role", "trainer", "email", "t@x.com"));
+        assertEquals(true, r.get("reused"));
+        assertEquals(RAW2, r.get("token"));
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void linkReturnsTokenForPendingInvite() {
+        login("uid-staff", "org1", "staff");
+        var inv = pendingWithEnc(RAW2);
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(inv));
+        var r = controller.link("org1", "inv1");
+        assertEquals(RAW2, r.get("token"));
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void linkRejectsCrossOrgAccess() {
+        login("uid-staff", "org2", "staff");
+        var inv = pendingWithEnc(RAW2);
+        inv.setOrganizationId("org1");
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(inv));
+        assertThrows(ResponseStatusException.class, () -> controller.link("org2", "inv1"));
+    }
+
+    @Test void linkRejectsRevokedExpiredRedeemedAndLegacy() {
+        login("uid-staff", "org1", "staff");
+        var revoked = pendingWithEnc(RAW2); revoked.setRevokedAt(Instant.now());
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(revoked));
+        assertEquals(410, assertThrows(ResponseStatusException.class,
+                () -> controller.link("org1", "inv1")).getStatusCode().value());
+
+        var expired = pendingWithEnc(RAW2); expired.setExpiresAt(Instant.now().minus(1, ChronoUnit.DAYS));
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(expired));
+        assertEquals(410, assertThrows(ResponseStatusException.class,
+                () -> controller.link("org1", "inv1")).getStatusCode().value());
+
+        var redeemed = pendingWithEnc(RAW2); redeemed.setRedeemedAt(Instant.now());
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(redeemed));
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.link("org1", "inv1")).getStatusCode().value());
+
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(invite(false, false, false)));
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.link("org1", "inv1")).getStatusCode().value());
+    }
+
+    @Test void resendStoresFreshEncryptedToken() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = accountInvite("staff");
+        when(inviteRepo.findById("inv-staff")).thenReturn(Optional.of(inv));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        controller.resend("org1", "inv-staff", null);
+        assertNotNull(inv.getInviteTokenEnc());
+        assertFalse(inv.getInviteTokenEnc().equals(HASH));
+        assertTrue(cipher.decrypt(inv.getInviteTokenEnc()).startsWith("gympro_mem_"));
     }
 }
