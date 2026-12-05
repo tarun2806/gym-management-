@@ -535,7 +535,7 @@ class MemberInvitationTest {
         }
         when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
                 .thenReturn(List.of(pending, redeemed, revoked, expired));
-        var rows = controller.list("org1");
+        var rows = controller.list("org1", null);
         assertEquals(4, rows.size());
         assertEquals("pending", rows.get(0).get("status"));
         assertEquals("redeemed", rows.get(1).get("status"));
@@ -546,7 +546,130 @@ class MemberInvitationTest {
         both.setCreatedAt(Instant.now());
         when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
                 .thenReturn(List.of(both));
-        assertEquals("redeemed", controller.list("org1").get(0).get("status"));
+        assertEquals("redeemed", controller.list("org1", null).get(0).get("status"));
+    }
+
+    // ── Round 24: one-current-per-member grouping + lifecycle mutations ───
+
+    private MemberInvitation memberInvite(String id, String memberId, Instant createdAt,
+                                          boolean redeemed, boolean revoked) {
+        var i = invite(false, false, false);
+        i.setId(id);
+        i.setMemberId(memberId);
+        i.setCreatedAt(createdAt);
+        if (redeemed) { i.setRedeemedAt(createdAt); i.setRedeemedBy("uid-x"); }
+        if (revoked) i.setRevokedAt(createdAt);
+        return i;
+    }
+
+    @Test void groupedListReturnsOneCurrentPerMemberWithHistory() {
+        login("uid-admin", "org1", "org_admin");
+        Instant t0 = Instant.now().minus(3, ChronoUnit.DAYS);
+        Instant t1 = Instant.now().minus(2, ChronoUnit.DAYS);
+        Instant t2 = Instant.now().minus(1, ChronoUnit.DAYS);
+        var oldRedeemed = memberInvite("inv-old", "mem1", t0, true, false);
+        var newRevoked = memberInvite("inv-new", "mem1", t1, false, true);
+        var pendingOther = memberInvite("inv-p2", "mem2", t2, false, false);
+        var acctOld = accountInvite("trainer");
+        acctOld.setId("inv-acct-old"); acctOld.setCreatedAt(t0);
+        acctOld.setRevokedAt(t0);
+        var acctNew = accountInvite("trainer");
+        acctNew.setId("inv-acct-new"); acctNew.setCreatedAt(t1);
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(pendingOther, acctNew, newRevoked, acctOld, oldRedeemed));
+
+        var rows = controller.list("org1", "current");
+        assertEquals(3, rows.size());
+        // mem1: newest attempt wins as current; older redeemed stays in history
+        var mem1 = rows.stream().filter(r -> "inv-new".equals(r.get("id"))).findFirst().orElseThrow();
+        assertEquals("revoked", mem1.get("status"));
+        @SuppressWarnings("unchecked")
+        var hist = (List<Map<String, Object>>) mem1.get("history");
+        assertEquals(1, hist.size());
+        assertEquals("inv-old", hist.get(0).get("id"));
+        assertEquals("redeemed", hist.get(0).get("status"));
+        // account invites group by email+role, not member_id
+        var acct = rows.stream().filter(r -> "inv-acct-new".equals(r.get("id"))).findFirst().orElseThrow();
+        @SuppressWarnings("unchecked")
+        var acctHist = (List<Map<String, Object>>) acct.get("history");
+        assertEquals(1, acctHist.size());
+        assertEquals("inv-acct-old", acctHist.get(0).get("id"));
+        // no raw token material anywhere in the grouped response
+        assertFalse(rows.toString().contains("token"));
+    }
+
+    @Test void groupedListKeepsPendingVisibleOverOlderTerminalRows() {
+        login("uid-admin", "org1", "org_admin");
+        var olderRevoked = memberInvite("inv-r", "mem1", Instant.now().minus(2, ChronoUnit.DAYS), false, true);
+        var newerPending = memberInvite("inv-p", "mem1", Instant.now().minus(1, ChronoUnit.DAYS), false, false);
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(newerPending, olderRevoked));
+        var rows = controller.list("org1", "current");
+        assertEquals(1, rows.size());
+        assertEquals("inv-p", rows.get(0).get("id"));
+        assertEquals("pending", rows.get(0).get("status"));
+    }
+
+    @Test void flatListStillReturnsEveryAttempt() {
+        login("uid-admin", "org1", "org_admin");
+        var a = memberInvite("inv-a", "mem1", Instant.now().minus(2, ChronoUnit.DAYS), true, false);
+        var b = memberInvite("inv-b", "mem1", Instant.now().minus(1, ChronoUnit.DAYS), false, true);
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1")).thenReturn(List.of(b, a));
+        var rows = controller.list("org1", null);
+        assertEquals(2, rows.size());
+        assertTrue(rows.stream().allMatch(r -> !r.containsKey("history")));
+    }
+
+    @Test void revokeUpdatesSameInvitationId() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = invite(false, false, false);
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(inv));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.revoke("org1", "inv1");
+        assertEquals(true, r.get("revoked"));
+        assertNotNull(inv.getRevokedAt()); // same row mutated — no new invitation
+        verify(inviteRepo).save(inv);
+        verify(inviteRepo, never()).save(argThat((MemberInvitation i) -> !"inv1".equals(i.getId())));
+    }
+
+    @Test void revokeRejectsAlreadyRedeemedInvitation() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = invite(false, false, true);
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(inv));
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> controller.revoke("org1", "inv1")).getStatusCode().value());
+        verify(inviteRepo, never()).save(any());
+    }
+
+    @Test void reinviteAfterRevokeCreatesNewPendingInvitation() {
+        login("uid-admin", "org1", "org_admin");
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member(null)));
+        // Dedupe query only matches still-valid pending rows — a revoked invite
+        // does not block an explicit new invitation.
+        when(inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                eq("org1"), eq("mem1"), any())).thenReturn(Optional.empty());
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.invite("org1", Map.of("member_id", "mem1"));
+        assertEquals(false, r.get("reused"));
+        var saved = org.mockito.ArgumentCaptor.forClass(MemberInvitation.class);
+        verify(inviteRepo).save(saved.capture());
+        assertNull(saved.getValue().getRevokedAt());
+        assertNull(saved.getValue().getRedeemedAt());
+        assertTrue(saved.getValue().getExpiresAt().isAfter(Instant.now()));
+    }
+
+    @Test void resendRenewsExpiredInvitationOnSameId() {
+        login("uid-admin", "org1", "org_admin");
+        var inv = invite(true, false, false); // expired but not revoked/redeemed
+        inv.setInviteTokenEnc(cipher.encrypt(RAW2));
+        when(inviteRepo.findById("inv1")).thenReturn(Optional.of(inv));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        var r = controller.resend("org1", "inv1", null);
+        assertEquals("inv1", r.get("id"));
+        assertTrue(inv.getExpiresAt().isAfter(Instant.now()));
+        verify(inviteRepo).save(inv);
     }
 
     @Test void inviteCreationLocksMemberRowAgainstConcurrentDuplicates() {

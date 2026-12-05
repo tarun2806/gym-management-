@@ -160,7 +160,10 @@ const equipmentService = {
   }
 };
 const memberInviteService = {
-  list: (scope) => api("/api/member-invitations", { scope: toScope(scope) }),
+  list: (scope, params) => {
+    const q = params?.group ? `?group=${encodeURIComponent(params.group)}` : "";
+    return api(`/api/member-invitations${q}`, { scope: toScope(scope) });
+  },
   create: (scope, memberId) => api("/api/member-invitations", {
     method: "POST",
     scope: toScope(scope),

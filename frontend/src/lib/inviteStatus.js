@@ -14,3 +14,20 @@ export function inviteStatus(inv) {
   if (inv?.expires_at && new Date(inv.expires_at) < new Date()) return "Expired";
   return "Pending";
 }
+
+const FILTERS = ["pending", "redeemed", "revoked", "expired", "all"];
+
+export function inviteFilterCounts(invitations = []) {
+  const counts = { pending: 0, redeemed: 0, revoked: 0, expired: 0, all: invitations.length };
+  for (const inv of invitations) {
+    const s = inviteStatus(inv).toLowerCase();
+    if (counts[s] !== undefined) counts[s] += 1;
+  }
+  return counts;
+}
+
+export function filterInvitations(invitations = [], filter = "pending") {
+  if (!FILTERS.includes(filter)) filter = "pending";
+  if (filter === "all") return invitations;
+  return invitations.filter((inv) => inviteStatus(inv).toLowerCase() === filter);
+}

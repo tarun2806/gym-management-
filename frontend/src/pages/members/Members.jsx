@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
-import { UserPlus, Download  , Edit, Trash2, Eye, Phone, X, Mail, Shield, ShieldCheck, Filter, MailPlus, Copy, Check, Ban } from "lucide-react";
+import { Fragment, useState, useEffect } from "react";
+import { UserPlus, Download  , Edit, Trash2, Eye, Phone, X, Mail, Shield, ShieldCheck, Filter, MailPlus, Copy, Check, Ban, History } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberService, memberInviteService, trainerService } from "../../lib/services";
 import { api } from "../../lib/api";
 import { buildInviteLink } from "../../lib/inviteLink";
-import { inviteStatus } from "../../lib/inviteStatus";
+import { inviteStatus, inviteFilterCounts, filterInvitations } from "../../lib/inviteStatus";
 import { Button, SearchInput, Card } from "../../components/ui";
 const Members = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -30,6 +30,8 @@ const Members = () => {
   });
   const [submitLoading, setSubmitLoading] = useState(false);
   const [invitations, setInvitations] = useState([]);
+  const [inviteFilter, setInviteFilter] = useState("pending");
+  const [expandedInviteId, setExpandedInviteId] = useState(null);
   const [invitationsLoading, setInvitationsLoading] = useState(false);
   const [inviteBusyId, setInviteBusyId] = useState(null);
   const [issuedInvite, setIssuedInvite] = useState(null);
@@ -53,7 +55,7 @@ const Members = () => {
   const fetchInvitations = async () => {
     try {
       setInvitationsLoading(true);
-      setInvitations(await memberInviteService.list({ orgId }));
+      setInvitations(await memberInviteService.list({ orgId }, { group: "current" }));
     } catch (error) {
       console.error("Error fetching invitations:", error);
     } finally {
@@ -76,14 +78,19 @@ const Members = () => {
       setInviteBusyId(null);
     }
   };
-  const handleRevokeInvite = async (id) => {
+  const handleRevokeInvite = async (inv) => {
     if (!confirm("Revoke this invitation? The member will no longer be able to use it.")) return;
+    setInviteBusyId(inv.id);
+    setInviteError(null);
+    setNotice(null);
     try {
-      await memberInviteService.revoke({ orgId }, id);
+      await memberInviteService.revoke({ orgId }, inv.id);
       setNotice("Invitation revoked.");
       fetchInvitations();
     } catch (error) {
       setInviteError(error.message || "Failed to revoke invitation");
+    } finally {
+      setInviteBusyId(null);
     }
   };
   const copyToken = async () => {
@@ -95,7 +102,7 @@ const Members = () => {
     }
   };
   const handleCopyInviteLink = async (inv) => {
-    setInviteBusyId(inv.member_id || inv.id);
+    setInviteBusyId(inv.id);
     setInviteError(null);
     try {
       const res = await memberInviteService.link({ orgId }, inv.id);
@@ -121,6 +128,34 @@ const Members = () => {
       setInviteError(error.message || "Failed to resend invitation");
     } finally {
       setInviteBusyId(null);
+    }
+  };
+  const handleReinviteAccount = async (inv) => {
+    setInviteBusyId(inv.id);
+    setInviteError(null);
+    try {
+      const res = await memberInviteService.createAccount({ orgId }, {
+        role: inv.invite_role,
+        email: inv.invite_email || undefined,
+        branch_id: inv.branch_id || undefined
+      });
+      setIssuedInvite({ ...res, memberName: inv.invite_email || inv.invite_role });
+      setCopied(false);
+      setNotice("New invitation issued.");
+      fetchInvitations();
+    } catch (error) {
+      setInviteError(error.message || "Failed to re-invite");
+    } finally {
+      setInviteBusyId(null);
+    }
+  };
+  const handleSendNewInvite = (inv) => {
+    if (inv.member_id) {
+      const member = members.find((m) => m.id === inv.member_id)
+        || { id: inv.member_id, name: inv.member_id };
+      handleInvite(member);
+    } else {
+      handleReinviteAccount(inv);
     }
   };
   const fetchMembers = async () => {
@@ -219,6 +254,91 @@ const Members = () => {
     const matchesFilter = selectedFilter === "all" || member.status.toLowerCase() === selectedFilter;
     return matchesSearch && matchesFilter;
   });
+  // The API is queried with group=current, so `invitations` already holds one
+  // current row per member/account; each row carries `history` (older attempts).
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const inviteDisplayName = (inv) => memberById.get(inv.member_id)?.name
+    || inv.invite_email || inv.member_id || inv.invite_role || "Invitation";
+  const inviteMatchesSearch = (inv) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.trim().toLowerCase();
+    const m = inv.member_id ? memberById.get(inv.member_id) : null;
+    return [inviteDisplayName(inv), m?.email, inv.invite_email, inv.invite_role]
+      .filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+  };
+  const visibleInvitations = filterInvitations(invitations, inviteFilter).filter(inviteMatchesSearch);
+  const inviteStatusClass = {
+    Pending: "bg-amber-100 text-amber-700",
+    Redeemed: "bg-green-100 text-green-700",
+    Revoked: "bg-red-100 text-red-700",
+    Expired: "bg-orange-100 text-orange-700"
+  };
+  const inviteActionButton = "inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors disabled:opacity-40";
+  const renderInviteActions = (inv) => {
+    const status = inviteStatus(inv);
+    const busy = inviteBusyId === inv.id || (inv.member_id && inviteBusyId === inv.member_id);
+    const member = inv.member_id ? memberById.get(inv.member_id) : null;
+    const historyBtn = <button
+      onClick={() => setExpandedInviteId(expandedInviteId === inv.id ? null : inv.id)}
+      disabled={busy}
+      className={`${inviteActionButton} text-slate-600 hover:bg-slate-100 border-slate-200`}
+      title="View invitation history"
+    >
+      <History className="h-3 w-3" /> History
+    </button>;
+    if (status === "Pending") return <div className="flex flex-wrap items-center justify-end gap-1">
+      <button onClick={() => handleCopyInviteLink(inv)} disabled={busy} className={`${inviteActionButton} text-indigo-600 hover:bg-indigo-50 border-indigo-100`} title="Copy invitation link">
+        <Copy className="h-3 w-3" /> Copy link
+      </button>
+      <button onClick={() => handleResendInvite(inv)} disabled={busy} className={`${inviteActionButton} text-slate-600 hover:bg-slate-100 border-slate-200`} title="Resend invitation (new link + extended expiry)">
+        <Mail className="h-3 w-3" /> Resend
+      </button>
+      <button onClick={() => handleRevokeInvite(inv)} disabled={busy} className={`${inviteActionButton} text-red-600 hover:bg-red-50 border-red-100`} title="Revoke invitation">
+        <Ban className="h-3 w-3" /> Revoke
+      </button>
+      {historyBtn}
+    </div>;
+    if (status === "Expired") return <div className="flex flex-wrap items-center justify-end gap-1">
+      <button onClick={() => handleResendInvite(inv)} disabled={busy} className={`${inviteActionButton} text-slate-600 hover:bg-slate-100 border-slate-200`} title="Resend invitation (new link + extended expiry)">
+        <Mail className="h-3 w-3" /> Resend
+      </button>
+      <button onClick={() => handleRevokeInvite(inv)} disabled={busy} className={`${inviteActionButton} text-red-600 hover:bg-red-50 border-red-100`} title="Revoke invitation">
+        <Ban className="h-3 w-3" /> Revoke
+      </button>
+      {historyBtn}
+    </div>;
+    if (status === "Redeemed") return <div className="flex flex-wrap items-center justify-end gap-1">
+      {member && <button onClick={() => openViewModal(member)} disabled={busy} className={`${inviteActionButton} text-blue-600 hover:bg-blue-50 border-blue-100`} title="View member profile">
+        <Eye className="h-3 w-3" /> View member
+      </button>}
+      {historyBtn}
+    </div>;
+    if (status === "Revoked") return <div className="flex flex-wrap items-center justify-end gap-1">
+      <button onClick={() => handleSendNewInvite(inv)} disabled={busy} className={`${inviteActionButton} text-blue-600 hover:bg-blue-50 border-blue-100`} title="Send a new invitation">
+        <MailPlus className="h-3 w-3" /> Send new invitation
+      </button>
+      {historyBtn}
+    </div>;
+    return historyBtn;
+  };
+  const renderInviteHistory = (inv) => {
+    const history = Array.isArray(inv.history) ? inv.history : [];
+    if (history.length === 0) {
+      return <p className="text-xs text-slate-400 font-bold py-2">No earlier invitation attempts.</p>;
+    }
+    return <div className="space-y-1.5">
+      {history.map((h) => {
+        const hs = inviteStatus(h);
+        return <div key={h.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-[11px]">
+          <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${inviteStatusClass[hs] || "bg-slate-100 text-slate-500"}`}>{hs}</span>
+          <span className="text-slate-500">Created {new Date(h.created_at).toLocaleDateString("en-IN")}</span>
+          <span className="text-slate-500">Expires {new Date(h.expires_at).toLocaleDateString("en-IN")}</span>
+          {h.redeemed_at && <span className="text-green-600 font-bold">Redeemed {new Date(h.redeemed_at).toLocaleDateString("en-IN")}</span>}
+          {h.revoked_at && <span className="text-red-500 font-bold">Revoked {new Date(h.revoked_at).toLocaleDateString("en-IN")}</span>}
+        </div>;
+      })}
+    </div>;
+  };
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
       case "active":
@@ -304,7 +424,26 @@ const Members = () => {
           </div>
           <button onClick={fetchInvitations} className="text-xs font-bold text-blue-600 hover:text-blue-700">Refresh</button>
         </div>
-        {invitationsLoading ? <div className="p-8 text-center text-sm text-slate-400">Loading invitations…</div> : invitations.length === 0 ? <div className="p-8 text-center text-sm text-slate-400">No invitations yet. Use the invite action on a member row.</div> : <div className="overflow-x-auto">
+        {!invitationsLoading && invitations.length > 0 && (() => {
+          const counts = inviteFilterCounts(invitations);
+          const filters = [["pending", "Pending"], ["redeemed", "Redeemed"], ["revoked", "Revoked"], ["expired", "Expired"], ["all", "All"]];
+          return <div className="px-6 py-3 border-b border-slate-100 flex flex-wrap gap-2">
+            {filters.map(([key, label]) => <button
+              key={key}
+              onClick={() => setInviteFilter(key)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${inviteFilter === key ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"}`}
+            >
+              {label}<span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${inviteFilter === key ? "bg-white/20 text-white" : "bg-slate-200 text-slate-500"}`}>{counts[key]}</span>
+            </button>)}
+          </div>;
+        })()}
+        {invitationsLoading ? <div className="p-8 text-center text-sm text-slate-400">Loading invitations…</div> : invitations.length === 0 ? <div className="p-12 text-center">
+          <div className="h-14 w-14 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+            <MailPlus className="h-6 w-6 text-slate-300" />
+          </div>
+          <h3 className="text-lg font-bold text-slate-900">No invitations yet</h3>
+          <p className="text-slate-500 mt-1 text-sm">Use the invite action on a member row to send a portal invitation.</p>
+        </div> : visibleInvitations.length === 0 ? <div className="p-8 text-center text-sm text-slate-400">{searchTerm.trim() ? "No invitations match your search." : `No ${inviteFilter === "all" ? "" : inviteFilter} invitations.`}</div> : <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
@@ -316,34 +455,33 @@ const Members = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {invitations.map((inv) => {
+              {visibleInvitations.map((inv) => {
                 const status = inviteStatus(inv);
-                const statusClass = status === "Pending" ? "bg-amber-100 text-amber-700" : status === "Redeemed" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500";
-                const memberName = members.find((m) => m.id === inv.member_id)?.name || inv.member_id;
-                return <tr key={inv.id} className="hover:bg-slate-50/50">
-                  <td className="px-6 py-3 text-sm font-bold text-slate-900">{memberName}</td>
-                  <td className="px-6 py-3"><span className={`inline-flex px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${statusClass}`}>{status}</span></td>
-                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
-                  <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.created_at).toLocaleDateString("en-IN")}</td>
-                  <td className="px-6 py-3 text-right">
-                    {status === "Pending" && <div className="inline-flex items-center gap-1">
-                      <button
-                        onClick={() => handleCopyInviteLink(inv)}
-                        disabled={inviteBusyId === (inv.member_id || inv.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-100 disabled:opacity-40"
-                        title="Copy invitation link"
-                      >
-                        <Copy className="h-3 w-3" /> Copy link
-                      </button>
-                      <button onClick={() => handleResendInvite(inv)} disabled={inviteBusyId === inv.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 hover:bg-slate-100 border border-slate-200 disabled:opacity-40">
-                        <Mail className="h-3 w-3" /> Resend
-                      </button>
-                      <button onClick={() => handleRevokeInvite(inv.id)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-red-600 hover:bg-red-50 border border-red-100">
-                        <Ban className="h-3 w-3" /> Revoke
-                      </button>
-                    </div>}
-                  </td>
-                </tr>;
+                const member = inv.member_id ? memberById.get(inv.member_id) : null;
+                const historyCount = Array.isArray(inv.history) ? inv.history.length : 0;
+                return <Fragment key={inv.id}>
+                  <tr className="hover:bg-slate-50/50">
+                    <td className="px-6 py-3">
+                      <p className="text-sm font-bold text-slate-900">{inviteDisplayName(inv)}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        {member?.email || inv.invite_email || inv.member_id || ""}
+                        {member?.status ? ` · Member: ${member.status}` : ""}
+                        {!inv.member_id && inv.invite_role && inv.invite_role !== "member" ? ` · ${inv.invite_role.replace("_", " ")}` : ""}
+                        {historyCount > 0 ? ` · ${historyCount} prior ${historyCount === 1 ? "attempt" : "attempts"}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-6 py-3"><span className={`inline-flex px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${inviteStatusClass[status] || "bg-slate-100 text-slate-500"}`}>{status}</span></td>
+                    <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
+                    <td className="px-6 py-3 text-xs text-slate-500">{new Date(inv.created_at).toLocaleDateString("en-IN")}</td>
+                    <td className="px-6 py-3 text-right">{renderInviteActions(inv)}</td>
+                  </tr>
+                  {expandedInviteId === inv.id && <tr className="bg-slate-50/40">
+                    <td colSpan={5} className="px-6 py-3">
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Invitation history</p>
+                      {renderInviteHistory(inv)}
+                    </td>
+                  </tr>}
+                </Fragment>;
               })}
             </tbody>
           </table>

@@ -72,28 +72,79 @@ public class MemberInvitationController {
         logRepo.save(log);
     }
 
-    /** Staff-facing: list invitations for an org (metadata only). */
+    /**
+     * Staff-facing: list invitations for an org (metadata only, never tokens).
+     * Default returns every attempt (full audit trail). With {@code group=current}
+     * the response collapses to the single current invitation per member — or per
+     * invite email+role for account invites — and embeds the member's earlier
+     * attempts in a {@code history} array so nothing is lost.
+     */
     @GetMapping("/member-invitations")
-    public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId) {
+    public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId,
+                                          @RequestParam(required = false) String group) {
         orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
         Instant now = Instant.now();
-        return inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId).stream()
-                .map(i -> {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    row.put("id", i.getId());
-                    row.put("member_id", i.getMemberId() != null ? i.getMemberId() : "");
-                    row.put("invite_role", i.getInviteRole() != null ? i.getInviteRole() : "member");
-                    row.put("invite_email", i.getInviteEmail() != null ? i.getInviteEmail() : "");
-                    row.put("branch_id", i.getBranchId() != null ? i.getBranchId() : "");
-                    row.put("expires_at", i.getExpiresAt().toString());
-                    row.put("redeemed_at", i.getRedeemedAt() != null ? i.getRedeemedAt().toString() : "");
-                    row.put("revoked_at", i.getRevokedAt() != null ? i.getRevokedAt().toString() : "");
-                    row.put("created_at", i.getCreatedAt().toString());
-                    row.put("link_available", i.getInviteTokenEnc() != null);
-                    row.put("status", inviteStatus(i, now));
-                    return row;
-                })
-                .toList();
+        List<MemberInvitation> rows = inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+        if (!"current".equalsIgnoreCase(group)) {
+            return rows.stream().map(i -> inviteRow(i, now)).toList();
+        }
+        return currentInvitations(rows, now);
+    }
+
+    /** Metadata-only row shared by flat and grouped list responses. */
+    private Map<String, Object> inviteRow(MemberInvitation i, Instant now) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", i.getId());
+        row.put("member_id", i.getMemberId() != null ? i.getMemberId() : "");
+        row.put("invite_role", i.getInviteRole() != null ? i.getInviteRole() : "member");
+        row.put("invite_email", i.getInviteEmail() != null ? i.getInviteEmail() : "");
+        row.put("branch_id", i.getBranchId() != null ? i.getBranchId() : "");
+        row.put("expires_at", i.getExpiresAt().toString());
+        row.put("redeemed_at", i.getRedeemedAt() != null ? i.getRedeemedAt().toString() : "");
+        row.put("revoked_at", i.getRevokedAt() != null ? i.getRevokedAt().toString() : "");
+        row.put("created_at", i.getCreatedAt().toString());
+        row.put("link_available", i.getInviteTokenEnc() != null);
+        row.put("status", inviteStatus(i, now));
+        return row;
+    }
+
+    /**
+     * Grouping identity: org is already scoped by the query; member invites group
+     * by member_id, account invites by normalized email+role. Rows with neither
+     * identifier can never be merged, so each forms its own group.
+     */
+    private static String inviteGroupKey(MemberInvitation i) {
+        if (i.getMemberId() != null && !i.getMemberId().isBlank()) return "m:" + i.getMemberId();
+        if (i.getInviteEmail() != null && !i.getInviteEmail().isBlank()) {
+            return "a:" + i.getInviteEmail().trim().toLowerCase(Locale.ROOT)
+                    + "|" + (i.getInviteRole() != null ? i.getInviteRole() : "member");
+        }
+        return "u:" + i.getId();
+    }
+
+    /**
+     * One row per group: the most recently created invitation is current — the
+     * lifecycle guarantee that a resend/redeem/revoke mutates the same row means
+     * the newest attempt always represents the member's live state. Ordering is
+     * deterministic (created_at desc, id desc) so ties cannot flip rows. Older
+     * attempts stay reachable via each row's {@code history} array.
+     */
+    private List<Map<String, Object>> currentInvitations(List<MemberInvitation> rows, Instant now) {
+        Map<String, List<MemberInvitation>> groups = new LinkedHashMap<>();
+        for (MemberInvitation i : rows) {
+            groups.computeIfAbsent(inviteGroupKey(i), k -> new ArrayList<>()).add(i);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (List<MemberInvitation> group : groups.values()) {
+            group.sort(Comparator
+                    .comparing(MemberInvitation::getCreatedAt, Comparator.reverseOrder())
+                    .thenComparing(MemberInvitation::getId, Comparator.reverseOrder()));
+            Map<String, Object> row = inviteRow(group.get(0), now);
+            row.put("history", group.subList(1, group.size()).stream()
+                    .map(i -> inviteRow(i, now)).toList());
+            out.add(row);
+        }
+        return out;
     }
 
     /** Canonical lifecycle status shared by list + preview. */
