@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
 const authState = { user: null, isAuthenticated: false, isLoading: false };
 
@@ -25,12 +25,17 @@ vi.stubGlobal("localStorage", {
 
 const OrgProbe = () => {
   const ctx = useOrganization();
-  return <output data-testid="org">{JSON.stringify({
-    loading: ctx.isLoading,
-    org: ctx.currentOrganization?.id ?? null,
-    orgs: ctx.organizations.map((o) => o.id),
-    memberships: ctx.memberships.map((m) => `${m.org_id}:${m.role}`)
-  })}</output>;
+  return <>
+    <output data-testid="org">{JSON.stringify({
+      loading: ctx.isLoading,
+      org: ctx.currentOrganization?.id ?? null,
+      orgs: ctx.organizations.map((o) => o.id),
+      memberships: ctx.memberships.map((m) => `${m.org_id}:${m.role}`)
+    })}</output>
+    <button onClick={() => ctx.setCurrentOrganization(
+      ctx.organizations.find((o) => o.id === "org-b") ?? { id: "org-b", name: "Gym B" }
+    )}>pick-b</button>
+  </>;
 };
 
 const renderOrg = () => render(<OrganizationProvider><OrgProbe /></OrganizationProvider>);
@@ -94,5 +99,72 @@ describe("OrganizationContext account switching", () => {
     await waitFor(() => expect(probe().org).toBeNull());
     expect(probe().orgs).toEqual([]);
     expect(probe().memberships).toEqual([]);
+  });
+});
+
+describe("OrganizationContext org persistence", () => {
+  beforeEach(() => {
+    apiMock.mockReset();
+    window.localStorage.clear();
+    authState.user = null;
+    authState.isAuthenticated = false;
+  });
+
+  const membershipsAB = [
+    ...membershipA,
+    { id: "m-b2", organization_id: "org-b", user_id: "uid-a", role: "member", status: "active", branch_id: null }
+  ];
+  const orgsAB = [...orgsA, { id: "org-b", name: "Gym B", status: "active", settings: {} }];
+
+  it("persists the auto-selected organization so scope-less calls send X-Org-Id", async () => {
+    routeApi(() => ({ memberships: membershipA, orgs: orgsA }));
+    authState.user = userA;
+    authState.isAuthenticated = true;
+    renderOrg();
+    await waitFor(() => expect(probe().org).toBe("org-a"));
+    expect(window.localStorage.getItem("gympro:org:uid-a")).toBe("org-a");
+  });
+
+  it("updates the stored org id when the user switches organizations", async () => {
+    routeApi(() => ({ memberships: membershipsAB, orgs: orgsAB }));
+    authState.user = userA;
+    authState.isAuthenticated = true;
+    renderOrg();
+    await waitFor(() => expect(probe().org).toBe("org-a"));
+    expect(window.localStorage.getItem("gympro:org:uid-a")).toBe("org-a");
+
+    fireEvent.click(screen.getByText("pick-b"));
+    await waitFor(() => expect(probe().org).toBe("org-b"));
+    expect(window.localStorage.getItem("gympro:org:uid-a")).toBe("org-b");
+  });
+
+  it("restores the stored org selection on reload", async () => {
+    window.localStorage.setItem("gympro:org:uid-a", "org-b");
+    routeApi(() => ({ memberships: membershipsAB, orgs: orgsAB }));
+    authState.user = userA;
+    authState.isAuthenticated = true;
+    renderOrg();
+    await waitFor(() => expect(probe().org).toBe("org-b"));
+    expect(window.localStorage.getItem("gympro:org:uid-a")).toBe("org-b");
+  });
+
+  it("leaves no stored org id for a platform admin without memberships", async () => {
+    routeApi(() => ({ memberships: [], orgs: orgsA }));
+    authState.user = { id: "uid-p", platformAdmin: true, role: "platform_admin" };
+    authState.isAuthenticated = true;
+    renderOrg();
+    await waitFor(() => expect(probe().loading).toBe(false));
+    expect(probe().org).toBeNull();
+    expect(window.localStorage.getItem("gympro:org:uid-p")).toBeNull();
+  });
+
+  it("leaves no stored org id for a user with no orgs at all", async () => {
+    routeApi(() => ({ memberships: [], orgs: [] }));
+    authState.user = { id: "uid-z", platformAdmin: false, role: "member" };
+    authState.isAuthenticated = true;
+    renderOrg();
+    await waitFor(() => expect(probe().loading).toBe(false));
+    expect(probe().org).toBeNull();
+    expect(window.localStorage.getItem("gympro:org:uid-z")).toBeNull();
   });
 });

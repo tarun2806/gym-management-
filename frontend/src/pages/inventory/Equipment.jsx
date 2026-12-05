@@ -75,7 +75,7 @@ const Equipment = () => {
     if (!selectedItem) return;
     setSubmitLoading(true);
     try {
-      await equipmentService.update(selectedItem.id, {
+      await equipmentService.update({ orgId }, selectedItem.id, {
         name: selectedItem.name,
         type: selectedItem.type,
         brand: selectedItem.brand,
@@ -101,7 +101,7 @@ const Equipment = () => {
   const handleDeleteEquipment = async (id) => {
     if (!confirm("Are you sure you want to delete this equipment?")) return;
     try {
-      await equipmentService.remove(id);
+      await equipmentService.remove({ orgId }, id);
       fetchEquipment();
     } catch (err) {
       alert(`Failed to delete equipment: ${err.message}`);

@@ -30,12 +30,12 @@ const memberService = {
     invalidateAll("members");
     return String(row.id);
   },
-  update: async (id, data) => {
-    await api(`/api/members/${id}`, { method: "PUT", body: data });
+  update: async (scope, id, data) => {
+    await api(`/api/members/${id}`, { method: "PUT", scope: toScope(scope), body: data });
     invalidateAll("members");
   },
-  remove: async (id) => {
-    await api(`/api/members/${id}`, { method: "DELETE" });
+  remove: async (scope, id) => {
+    await api(`/api/members/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("members");
   }
 };
@@ -53,12 +53,12 @@ const trainerService = {
     invalidateAll("trainers");
     return String(row.id);
   },
-  update: async (id, data) => {
-    await api(`/api/trainers/${id}`, { method: "PUT", body: data });
+  update: async (scope, id, data) => {
+    await api(`/api/trainers/${id}`, { method: "PUT", scope: toScope(scope), body: data });
     invalidateAll("trainers");
   },
-  remove: async (id) => {
-    await api(`/api/trainers/${id}`, { method: "DELETE" });
+  remove: async (scope, id) => {
+    await api(`/api/trainers/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("trainers");
   }
 };
@@ -76,12 +76,12 @@ const classService = {
     invalidateAll("classes");
     return String(row.id);
   },
-  update: async (id, data) => {
-    await api(`/api/classes/${id}`, { method: "PUT", body: data });
+  update: async (scope, id, data) => {
+    await api(`/api/classes/${id}`, { method: "PUT", scope: toScope(scope), body: data });
     invalidateAll("classes");
   },
-  remove: async (id) => {
-    await api(`/api/classes/${id}`, { method: "DELETE" });
+  remove: async (scope, id) => {
+    await api(`/api/classes/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("classes");
   }
 };
@@ -150,12 +150,12 @@ const equipmentService = {
     invalidateAll("equipment");
     return String(row.id);
   },
-  update: async (id, data) => {
-    await api(`/api/equipment/${id}`, { method: "PUT", body: data });
+  update: async (scope, id, data) => {
+    await api(`/api/equipment/${id}`, { method: "PUT", scope: toScope(scope), body: data });
     invalidateAll("equipment");
   },
-  remove: async (id) => {
-    await api(`/api/equipment/${id}`, { method: "DELETE" });
+  remove: async (scope, id) => {
+    await api(`/api/equipment/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("equipment");
   }
 };

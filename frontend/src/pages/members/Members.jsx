@@ -206,7 +206,7 @@ const Members = () => {
     if (!selectedMember) return;
     setSubmitLoading(true);
     try {
-      await memberService.update(selectedMember.id, {
+      await memberService.update({ orgId }, selectedMember.id, {
         name: selectedMember.name,
         email: selectedMember.email,
         phone: selectedMember.phone,
@@ -227,7 +227,7 @@ const Members = () => {
   const handleDeleteMember = async (id) => {
     if (!confirm("Are you sure you want to delete this member?")) return;
     try {
-      await memberService.remove(id);
+      await memberService.remove({ orgId }, id);
       fetchMembers();
     } catch (error) {
       const err = error;

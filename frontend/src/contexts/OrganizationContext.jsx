@@ -130,6 +130,12 @@ const OrganizationProvider = ({ children }) => {
         setCurrentOrganizationState(initial);
         setCurrentBranchState(null);
         setBranches([]);
+        // Persist the resolved org so scope-less API calls still send
+        // X-Org-Id through the localStorage fallback in api(). Clearing the
+        // keys when nothing resolves keeps stale tenant ids from leaking
+        // into requests for users with no org (e.g. platform admins).
+        writeStored(orgStorageKey(uid), initial?.id ?? null);
+        writeStored(branchStorageKey(uid, initial?.id ?? ""), null);
         if (initial) {
           void loadBranchesForOrg(initial.id);
         }

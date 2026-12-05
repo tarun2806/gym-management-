@@ -69,7 +69,7 @@ const Classes = () => {
     if (!selectedClass) return;
     setSubmitLoading(true);
     try {
-      await classService.update(selectedClass.id, {
+      await classService.update({ orgId }, selectedClass.id, {
         name: selectedClass.name,
         instructor: selectedClass.instructor,
         schedule_time: selectedClass.schedule_time,
@@ -90,7 +90,7 @@ const Classes = () => {
   const handleDeleteClass = async (id) => {
     if (!confirm("Are you sure you want to delete this class?")) return;
     try {
-      await classService.remove(id);
+      await classService.remove({ orgId }, id);
       fetchClasses();
     } catch (err) {
       alert(`Failed to delete class: ${err.message}`);

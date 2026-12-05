@@ -89,7 +89,7 @@ const Attendance = () => {
   };
   const handleCheckOut = async (id) => {
     try {
-      await attendanceService.checkOut(id);
+      await attendanceService.checkOut(id, { orgId });
       fetchTodayAttendance();
     } catch (error) {
       const err = error;

@@ -74,7 +74,7 @@ const Trainers = () => {
     if (!selectedTrainer) return;
     setSubmitLoading(true);
     try {
-      await trainerService.update(selectedTrainer.id, {
+      await trainerService.update({ orgId }, selectedTrainer.id, {
         name: selectedTrainer.name,
         email: selectedTrainer.email,
         phone: selectedTrainer.phone,
@@ -97,7 +97,7 @@ const Trainers = () => {
   const handleDeleteTrainer = async (id) => {
     if (!confirm("Are you sure you want to remove this elite professional?")) return;
     try {
-      await trainerService.remove(id);
+      await trainerService.remove({ orgId }, id);
       fetchTrainers();
     } catch (err) {
       console.error(err);
