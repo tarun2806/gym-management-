@@ -30,14 +30,24 @@ service cloud.firestore {
         && isEmailVerified()
         && exists(/databases/$(database)/documents/organization_memberships/$(request.auth.uid))
         && membershipDoc(request.auth.uid).data.org_id == orgId
-        && membershipDoc(request.auth.uid).data.role == 'org_owner';
+        && membershipDoc(request.auth.uid).data.role == 'org_owner'
+        && membershipDoc(request.auth.uid).data.get('status', 'active') == 'active';
     }
 
     function isOrgMember(orgId) {
       return signedIn()
         && isEmailVerified()
         && exists(/databases/$(database)/documents/organization_memberships/$(request.auth.uid))
-        && membershipDoc(request.auth.uid).data.org_id == orgId;
+        && membershipDoc(request.auth.uid).data.org_id == orgId
+        && membershipDoc(request.auth.uid).data.get('status', 'active') == 'active';
+    }
+
+    // Roles a client may ever assign through organization_memberships.
+    // 'platform_admin' is deliberately absent: org owners must never be able
+    // to grant platform-level privileges, and platform admin is only ever
+    // provisioned server-side.
+    function isAssignableMembershipRole(role) {
+      return role in ['org_owner', 'org_admin', 'branch_manager', 'staff', 'trainer', 'member'];
     }
 
     function isOrgStaff(orgId) {
@@ -66,21 +76,39 @@ service cloud.firestore {
       allow read: if isPlatformAdmin()
         || (signedIn() && resource.data.user_id == request.auth.uid)
         || isOrgManager(resource.data.org_id);
-      allow create: if isPlatformAdmin() || isOrgOwner(request.resource.data.org_id);
-      allow update: if isPlatformAdmin() || isOrgOwner(request.resource.data.org_id);
-      allow delete: if isPlatformAdmin() || isOrgOwner(request.resource.data.org_id);
+      // The document ID is the member's Firebase UID and user_id must match
+      // it, so a membership can never be forged for a different identity.
+      // org_id and user_id are immutable on update; role must stay within the
+      // org-scoped role set (platform_admin can never be granted here).
+      allow create: if isPlatformAdmin()
+        || (isOrgOwner(request.resource.data.org_id)
+          && request.resource.data.user_id == membershipId
+          && isAssignableMembershipRole(request.resource.data.role));
+      allow update: if isPlatformAdmin()
+        || (isOrgOwner(resource.data.org_id)
+          && request.resource.data.org_id == resource.data.org_id
+          && request.resource.data.user_id == resource.data.user_id
+          && isAssignableMembershipRole(request.resource.data.role));
+      // Delete evaluates resource.data (the existing doc), never
+      // request.resource, which does not exist for deletes.
+      allow delete: if isPlatformAdmin() || isOrgOwner(resource.data.org_id);
     }
 
     // Branches collection
     match /branches/{branchId} {
       allow read: if isPlatformAdmin() || isOrgMember(resource.data.org_id);
       allow create: if isPlatformAdmin() || isOrgOwner(request.resource.data.org_id);
+      // org_id and manager_id are pinned for everyone: a branch manager may
+      // update branch details but can never reassign ownership or move the
+      // branch to another org. The manager path additionally requires active
+      // org membership — being named manager_id alone is not sufficient.
       allow update: if request.resource.data.org_id == resource.data.org_id
         && (isPlatformAdmin()
           || isOrgOwner(resource.data.org_id)
-          || (resource.data.manager_id == request.auth.uid
+          || (isOrgMember(resource.data.org_id)
+            && resource.data.manager_id == request.auth.uid
             && request.resource.data.manager_id == resource.data.manager_id));
-      allow delete: if isPlatformAdmin() || isOrgOwner(request.resource.data.org_id);
+      allow delete: if isPlatformAdmin() || isOrgOwner(resource.data.org_id);
     }
 
     // Users collection (legacy compatibility — role lookup fallback)
@@ -99,7 +127,12 @@ service cloud.firestore {
     // System logs — append-only audit trail. Any verified user may append;
     // only platform admins and managers of the log's org may read/update/delete.
     match /system_logs/{logId} {
-      allow create: if signedIn() && isEmailVerified();
+      // Append-only audit trail. A log that claims an org_id must belong to
+      // an org the caller is an active member of, so users cannot inject
+      // entries into another tenant's audit feed.
+      allow create: if signedIn() && isEmailVerified()
+        && (!request.resource.data.keys().hasAny(['org_id'])
+          || isOrgMember(request.resource.data.org_id));
       allow read, update, delete: if isPlatformAdmin() || isOrgManager(resource.data.org_id);
     }
 

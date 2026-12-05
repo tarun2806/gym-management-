@@ -33,12 +33,13 @@ async function seedUser(uid, role) {
   });
 }
 
-async function seedMembership(uid, orgId, role, userId = uid) {
+async function seedMembership(uid, orgId, role, { userId = uid, status = "active" } = {}) {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), "organization_memberships", uid), {
       user_id: userId,
       org_id: orgId,
-      role
+      role,
+      status
     });
   });
 }
@@ -255,6 +256,58 @@ describe("Org-scoped access (organization A vs B)", () => {
       user_id: "x", org_id: ORG_A, role: "org_owner"
     }));
   });
+  it("owner can update a member's role within own org", async () => {
+    await assertSucceeds(updateDoc(doc(ctx(OWNER_A), "organization_memberships", MEMBER_A), { role: "staff" }));
+  });
+  it("owner cannot move a membership to another org", async () => {
+    await assertFails(updateDoc(doc(ctx(OWNER_A), "organization_memberships", MEMBER_A), { org_id: ORG_B }));
+  });
+  it("owner cannot rewrite a membership's user_id", async () => {
+    await assertFails(updateDoc(doc(ctx(OWNER_A), "organization_memberships", MEMBER_A), { user_id: OWNER_A }));
+  });
+  it("owner cannot grant platform_admin via membership", async () => {
+    await assertFails(setDoc(doc(ctx(OWNER_A), "organization_memberships", "new-member"), {
+      user_id: "new-member", org_id: ORG_A, role: "platform_admin"
+    }));
+  });
+  it("owner cannot create membership whose user_id mismatches doc id", async () => {
+    await assertFails(setDoc(doc(ctx(OWNER_A), "organization_memberships", "doc-x"), {
+      user_id: "someone-else", org_id: ORG_A, role: "staff"
+    }));
+  });
+  it("owner can delete a membership in own org", async () => {
+    await assertSucceeds(deleteDoc(doc(ctx(OWNER_A), "organization_memberships", MEMBER_A)));
+  });
+  it("member cannot delete a membership", async () => {
+    await assertFails(deleteDoc(doc(ctx(MEMBER_A), "organization_memberships", MANAGER_A)));
+  });
+  it("suspended member loses org access", async () => {
+    await seedMembership(MEMBER_A, ORG_A, "member", { status: "suspended" });
+    await assertFails(getDoc(doc(ctx(MEMBER_A), "organizations", ORG_A)));
+    await assertFails(getDoc(doc(ctx(MEMBER_A), "branches", "branch-a1")));
+  });
+  it("inactive owner loses owner privileges", async () => {
+    await seedMembership(OWNER_A, ORG_A, "org_owner", { status: "inactive" });
+    await assertFails(updateDoc(doc(ctx(OWNER_A), "organizations", ORG_A), { name: "hijack" }));
+  });
+  it("branch manager cannot reassign manager_id", async () => {
+    await assertFails(updateDoc(doc(ctx(MANAGER_A), "branches", "branch-a1"), { manager_id: MEMBER_A }));
+  });
+  it("branch manager cannot move branch to another org", async () => {
+    await assertFails(updateDoc(doc(ctx(MANAGER_A), "branches", "branch-a1"), { org_id: ORG_B }));
+  });
+  it("named manager without membership cannot update branch", async () => {
+    const NO_MEMBERSHIP = "ghost-manager";
+    await seedUser(NO_MEMBERSHIP, "manager");
+    await seedBranch("branch-ghost", ORG_A, NO_MEMBERSHIP);
+    await assertFails(updateDoc(doc(ctx(NO_MEMBERSHIP), "branches", "branch-ghost"), { name: "hijack" }));
+  });
+  it("owner can delete own-org branch", async () => {
+    await assertSucceeds(deleteDoc(doc(ctx(OWNER_A), "branches", "branch-a1")));
+  });
+  it("owner cannot delete other-org branch", async () => {
+    await assertFails(deleteDoc(doc(ctx(OWNER_A), "branches", "branch-b1")));
+  });
 });
 
 describe("Platform admin", () => {
@@ -318,6 +371,14 @@ describe("system_logs", () => {
   });
   it("org manager cannot delete other-org log", async () => {
     await assertFails(deleteDoc(doc(ctx(MANAGER_A), "system_logs", "log-b")));
+  });
+  it("member cannot inject a log into another org's feed", async () => {
+    await seedMembership(OUTSIDER, ORG_A, "member");
+    await assertFails(addDoc(collection(ctx(OUTSIDER), "system_logs"), { org_id: ORG_B, level: "info", message: "spam" }));
+  });
+  it("member can append a log scoped to own org", async () => {
+    await seedMembership(OUTSIDER, ORG_A, "member");
+    await assertSucceeds(addDoc(collection(ctx(OUTSIDER), "system_logs"), { org_id: ORG_A, level: "info", message: "ok" }));
   });
 });
 
