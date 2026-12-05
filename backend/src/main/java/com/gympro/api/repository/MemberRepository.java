@@ -44,4 +44,6 @@ public interface MemberRepository extends JpaRepository<Member, String> {
     List<Member> findByOrganizationIdAndExpiryDateAndStatus(String organizationId, LocalDate date, String status);
 
     Optional<Member> findByUserId(String userId);
+
+    boolean existsByPlanId(String planId);
 }

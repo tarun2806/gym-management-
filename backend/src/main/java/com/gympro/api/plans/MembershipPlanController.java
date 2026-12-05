@@ -3,6 +3,8 @@ package com.gympro.api.plans;
 import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.MembershipPlan;
 import com.gympro.api.model.OrganizationMembership;
+import com.gympro.api.repository.MemberRepository;
+import com.gympro.api.repository.MemberSubscriptionRepository;
 import com.gympro.api.repository.MembershipPlanRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +22,17 @@ import java.util.UUID;
 public class MembershipPlanController {
 
     private final MembershipPlanRepository planRepository;
+    private final MemberRepository memberRepository;
+    private final MemberSubscriptionRepository subscriptionRepository;
     private final OrgContextService orgContext;
 
-    public MembershipPlanController(MembershipPlanRepository planRepository, OrgContextService orgContext) {
+    public MembershipPlanController(MembershipPlanRepository planRepository,
+                                    MemberRepository memberRepository,
+                                    MemberSubscriptionRepository subscriptionRepository,
+                                    OrgContextService orgContext) {
         this.planRepository = planRepository;
+        this.memberRepository = memberRepository;
+        this.subscriptionRepository = subscriptionRepository;
         this.orgContext = orgContext;
     }
 
@@ -79,6 +88,12 @@ public class MembershipPlanController {
         MembershipPlan p = planRepository.findById(id)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // members.plan_id and member_subscriptions.plan_id have FKs — a
+        // referenced plan cannot be hard-deleted; deactivate it instead.
+        if (memberRepository.existsByPlanId(id) || subscriptionRepository.existsByPlanId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "plan is in use by members or subscriptions — deactivate it instead");
+        }
         planRepository.delete(p);
         return ResponseEntity.noContent().build();
     }

@@ -13,4 +13,6 @@ public interface MemberSubscriptionRepository extends JpaRepository<MemberSubscr
     List<MemberSubscription> findByMemberIdOrderByCreatedAtDesc(String memberId);
     List<MemberSubscription> findByOrganizationIdAndMemberIdOrderByCreatedAtDesc(String organizationId, String memberId);
     Optional<MemberSubscription> findFirstByMemberIdAndStatusOrderByCreatedAtDesc(String memberId, String status);
+
+    boolean existsByPlanId(String planId);
 }

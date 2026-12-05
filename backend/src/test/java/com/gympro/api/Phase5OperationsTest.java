@@ -5,7 +5,7 @@ import com.gympro.api.security.AppUserPrincipal;
 import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.Attendance;
 import com.gympro.api.model.Member;
-import com.gympro.api.model.OrganizationMembership;
+import com.gympro.api.model.MembershipPlan;
 import com.gympro.api.model.Payment;
 import com.gympro.api.payments.PaymentController;
 import com.gympro.api.plans.MembershipPlanController;
@@ -34,6 +34,7 @@ class Phase5OperationsTest {
     private PaymentRepository paymentRepo;
     private AttendanceRepository attendanceRepo;
     private MembershipPlanRepository planRepo;
+    private MemberSubscriptionRepository subscriptionRepo;
     private BranchRepository branchRepo;
 
     private void login(String orgId, String branchId, String role) {
@@ -49,6 +50,7 @@ class Phase5OperationsTest {
         paymentRepo = mock(PaymentRepository.class);
         attendanceRepo = mock(AttendanceRepository.class);
         planRepo = mock(MembershipPlanRepository.class);
+        subscriptionRepo = mock(MemberSubscriptionRepository.class);
         branchRepo = mock(BranchRepository.class);
         orgContext = new OrgContextService(
                 mock(OrganizationMembershipRepository.class), branchRepo,
@@ -174,7 +176,7 @@ class Phase5OperationsTest {
     void planCreateAcceptsNewAttributes() {
         login("org1", null, "org_owner");
         when(planRepo.save(any())).thenAnswer(i -> i.getArgument(0));
-        var c = new MembershipPlanController(planRepo, orgContext);
+        var c = new MembershipPlanController(planRepo, memberRepo, subscriptionRepo, orgContext);
         var body = Map.<String, Object>of(
                 "name", "Annual", "price", "12000",
                 "description", "12 months all access",
@@ -186,9 +188,23 @@ class Phase5OperationsTest {
     }
 
     @Test
-    void planCreateRejectsMemberRole() {
+    void planDeleteRejectsReferencedPlan() {
+        login("org1", null, "org_owner");
+        var plan = new MembershipPlan();
+        plan.setId("plan1");
+        plan.setOrganizationId("org1");
+        when(planRepo.findById("plan1")).thenReturn(Optional.of(plan));
+        when(memberRepo.existsByPlanId("plan1")).thenReturn(true);
+        var c = new MembershipPlanController(planRepo, memberRepo, subscriptionRepo, orgContext);
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> c.delete("org1", "plan1"));
+        assertEquals(409, ex.getStatusCode().value());
+    }
+
+    @Test
+    void planDeleteRejectsMemberRole() {
         login("org1", null, "member");
-        var c = new MembershipPlanController(planRepo, orgContext);
+        var c = new MembershipPlanController(planRepo, memberRepo, subscriptionRepo, orgContext);
         assertEquals(403, assertThrows(ResponseStatusException.class,
                 () -> c.create("org1", Map.of("name", "X", "price", "1")))
                 .getStatusCode().value());
