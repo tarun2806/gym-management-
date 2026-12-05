@@ -76,6 +76,7 @@ public class MemberInvitationController {
     @GetMapping("/member-invitations")
     public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId) {
         orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+        Instant now = Instant.now();
         return inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId).stream()
                 .map(i -> {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -89,9 +90,18 @@ public class MemberInvitationController {
                     row.put("revoked_at", i.getRevokedAt() != null ? i.getRevokedAt().toString() : "");
                     row.put("created_at", i.getCreatedAt().toString());
                     row.put("link_available", i.getInviteTokenEnc() != null);
+                    row.put("status", inviteStatus(i, now));
                     return row;
                 })
                 .toList();
+    }
+
+    /** Canonical lifecycle status shared by list + preview. */
+    private static String inviteStatus(MemberInvitation i, Instant now) {
+        if (i.getRedeemedAt() != null) return "redeemed";
+        if (i.getRevokedAt() != null) return "revoked";
+        if (!i.getExpiresAt().isAfter(now)) return "expired";
+        return "pending";
     }
 
     /**
@@ -128,7 +138,9 @@ public class MemberInvitationController {
             if (memberId == null || memberId.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member_id required for member invites");
             }
-            m = memberRepo.findById(memberId)
+            // Pessimistic lock on the member row serializes concurrent invite
+            // requests for the same member, closing the check-then-insert race.
+            m = memberRepo.findByIdForUpdate(memberId)
                     .filter(x -> x.getOrganizationId().equals(orgId))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member not found"));
             if (m.getUserId() != null) {
@@ -424,12 +436,7 @@ public class MemberInvitationController {
         }
         MemberInvitation inv = inviteRepo.findByTokenHash(PlatformAdminController.sha256(raw.trim()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "invalid invitation"));
-        Instant now = Instant.now();
-        String status;
-        if (inv.getRedeemedAt() != null) status = "redeemed";
-        else if (inv.getRevokedAt() != null) status = "revoked";
-        else if (!inv.getExpiresAt().isAfter(now)) status = "expired";
-        else status = "pending";
+        String status = inviteStatus(inv, Instant.now());
 
         String orgName = orgRepo.findById(inv.getOrganizationId())
                 .map(com.gympro.api.model.Organization::getName).orElse("");

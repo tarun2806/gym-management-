@@ -1,9 +1,13 @@
 package com.gympro.api.repository;
 
 import com.gympro.api.model.Member;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -44,6 +48,11 @@ public interface MemberRepository extends JpaRepository<Member, String> {
     List<Member> findByOrganizationIdAndExpiryDateAndStatus(String organizationId, LocalDate date, String status);
 
     Optional<Member> findByUserId(String userId);
+
+    /** Row lock for invitation dedupe — serializes concurrent invite creates. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findByIdForUpdate(@Param("id") String id);
 
     boolean existsByPlanId(String planId);
 }

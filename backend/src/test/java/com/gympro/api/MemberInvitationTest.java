@@ -152,7 +152,7 @@ class MemberInvitationTest {
 
     @Test void inviteForLinkedMemberRejected() {
         login("staff", "org1", "staff");
-        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member("uid-x")));
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member("uid-x")));
         var ex = assertThrows(ResponseStatusException.class, () -> controller.invite("org1",
                 Map.of("member_id", "mem1")));
         assertEquals(409, ex.getStatusCode().value());
@@ -310,7 +310,7 @@ class MemberInvitationTest {
 
     @Test void createStoresEncryptedTokenThatDecryptsToRaw() {
         login("uid-admin", "org1", "org_admin");
-        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member(null)));
         when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
         when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
         var r = controller.invite("org1", Map.of("member_id", "mem1"));
@@ -323,7 +323,7 @@ class MemberInvitationTest {
 
     @Test void createReusesPendingMemberInviteWithoutNewRow() {
         login("uid-admin", "org1", "org_admin");
-        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member(null)));
         when(inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
                 eq("org1"), eq("mem1"), any())).thenReturn(Optional.of(pendingWithEnc(RAW2)));
         when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
@@ -335,7 +335,7 @@ class MemberInvitationTest {
 
     @Test void createRejectsReusedLegacyInviteWithoutStoredToken() {
         login("uid-admin", "org1", "org_admin");
-        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member(null)));
         when(inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
                 eq("org1"), eq("mem1"), any())).thenReturn(Optional.of(invite(false, false, false)));
         var ex = assertThrows(ResponseStatusException.class,
@@ -520,5 +520,42 @@ class MemberInvitationTest {
         when(inviteRepo.findByTokenHash(anyString())).thenReturn(Optional.empty());
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> controller.preview(Map.of("token", "bad"))).getStatusCode().value());
+    }
+
+    // ── Round 23: list status synchronization ────────────────────────────
+
+    @Test void listReturnsServerComputedStatus() {
+        login("uid-admin", "org1", "org_admin");
+        var pending = invite(false, false, false);
+        var redeemed = invite(false, false, true);
+        var revoked = invite(false, true, false);
+        var expired = invite(true, false, false);
+        for (var i : List.of(pending, redeemed, revoked, expired)) {
+            i.setCreatedAt(Instant.now());
+        }
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(pending, redeemed, revoked, expired));
+        var rows = controller.list("org1");
+        assertEquals(4, rows.size());
+        assertEquals("pending", rows.get(0).get("status"));
+        assertEquals("redeemed", rows.get(1).get("status"));
+        assertEquals("revoked", rows.get(2).get("status"));
+        assertEquals("expired", rows.get(3).get("status"));
+        // redeemed/revoked precedence over expiry
+        var both = invite(true, true, true);
+        both.setCreatedAt(Instant.now());
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(both));
+        assertEquals("redeemed", controller.list("org1").get(0).get("status"));
+    }
+
+    @Test void inviteCreationLocksMemberRowAgainstConcurrentDuplicates() {
+        login("uid-admin", "org1", "org_admin");
+        when(memberRepo.findByIdForUpdate("mem1")).thenReturn(Optional.of(member(null)));
+        when(emailService.inviteLink(anyString())).thenAnswer(i -> "LINK:" + i.getArgument(0));
+        when(inviteRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        controller.invite("org1", Map.of("member_id", "mem1"));
+        verify(memberRepo).findByIdForUpdate("mem1");
+        verify(memberRepo, never()).findById("mem1");
     }
 }

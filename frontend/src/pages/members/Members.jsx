@@ -4,6 +4,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberService, memberInviteService, trainerService } from "../../lib/services";
 import { api } from "../../lib/api";
 import { buildInviteLink } from "../../lib/inviteLink";
+import { inviteStatus } from "../../lib/inviteStatus";
 import { Button, SearchInput, Card } from "../../components/ui";
 const Members = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -316,8 +317,7 @@ const Members = () => {
             </thead>
             <tbody className="divide-y divide-slate-50">
               {invitations.map((inv) => {
-                const expired = !inv.redeemed && !inv.revoked && new Date(inv.expires_at) < new Date();
-                const status = inv.redeemed ? "Redeemed" : inv.revoked ? "Revoked" : expired ? "Expired" : "Pending";
+                const status = inviteStatus(inv);
                 const statusClass = status === "Pending" ? "bg-amber-100 text-amber-700" : status === "Redeemed" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500";
                 const memberName = members.find((m) => m.id === inv.member_id)?.name || inv.member_id;
                 return <tr key={inv.id} className="hover:bg-slate-50/50">
