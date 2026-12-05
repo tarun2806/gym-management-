@@ -22,6 +22,7 @@ Root [`README.md`](../README.md) is the entry point — overview, stack, setup, 
 - [Flyway V12 recovery](release/PRODUCTION_FLYWAY_V12_RECOVERY_REPORT.md) — failed prod migration repair
 - [TiDB disaster recovery](operations/TIDB_DISASTER_RECOVERY_RUNBOOK.md)
 - [Credential rotation](security/CREDENTIAL_ROTATION_CHECKLIST.md)
+- [Repository security audit](security/REPOSITORY_SECURITY_AUDIT.md) — secrets, Firebase rules, authz, CI/supply-chain, scripts (Round 20)
 - [SMTP setup](operations/SMTP_SETUP_AND_VERIFICATION.md)
 - [Subscription & billing design](product/SUBSCRIPTION_BILLING_DESIGN.md) — Round 17 Subphase A: INR, 30-day trial, 3-day grace, monthly+annual (design only)
 - [Request-based onboarding design](product/REQUEST_BASED_ONBOARDING_DESIGN.md) — Round 17 Subphase A: contact form → admin approval → activation key (design only)
