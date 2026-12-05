@@ -459,13 +459,19 @@ class MemberInvitationTest {
         u.setId("uid-m"); u.setEmail("member@x.com"); u.setEmailVerified(false);
         when(userRepo.findById("uid-m")).thenReturn(Optional.of(u));
         stubRedeemPath(emailBoundInvite("member@x.com"));
-        assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> controller.redeem(Map.of("token", RAW))).getStatusCode().value());
+        var unverified = assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", RAW)));
+        assertEquals(403, unverified.getStatusCode().value());
+        assertEquals("Please verify your email address before accepting this invitation.",
+                unverified.getReason());
 
         // no user row at all
         when(userRepo.findById("uid-m")).thenReturn(Optional.empty());
-        assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> controller.redeem(Map.of("token", RAW))).getStatusCode().value());
+        var missing = assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", RAW)));
+        assertEquals(403, missing.getStatusCode().value());
+        assertEquals("Please verify your email address before accepting this invitation.",
+                missing.getReason());
         verify(inviteRepo, never()).redeem(any(), any(), any());
     }
 

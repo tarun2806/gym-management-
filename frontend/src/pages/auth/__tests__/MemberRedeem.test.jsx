@@ -77,6 +77,32 @@ describe("MemberRedeem identity binding", () => {
     expect(screen.getByRole("button", { name: /join gym/i })).toBeDisabled();
   });
 
+  it("matches emails with surrounding whitespace", async () => {
+    memberInviteService.preview.mockResolvedValue({ ...pendingPreview, invite_email: "  member@x.com  " });
+    render(<MemberRedeem {...baseProps} userEmail="member@x.com" />);
+    await waitFor(() => expect(screen.getByText(/Power Fitness/)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /join gym/i })).toBeEnabled();
+  });
+
+  it("disables Join and warns when the signed-in email is unverified", async () => {
+    render(<MemberRedeem {...baseProps} userVerified={false} />);
+    await waitFor(() => expect(screen.getByText(/not verified yet/)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /join gym/i })).toBeDisabled();
+  });
+
+  it("ignores stale preview responses after the token changes", async () => {
+    let resolveFirst;
+    memberInviteService.preview
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
+      .mockResolvedValueOnce({ ...pendingPreview, invite_email: "new@x.com", member_name: "New Member" });
+    const { rerender } = render(<MemberRedeem {...baseProps} token="tok-a" />);
+    rerender(<MemberRedeem {...baseProps} token="tok-b" />);
+    await waitFor(() => expect(screen.getByText("New Member")).toBeInTheDocument());
+    resolveFirst({ ...pendingPreview, member_name: "Stale Member" });
+    await waitFor(() => expect(screen.queryByText("Stale Member")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /join gym/i })).toBeDisabled();
+  });
+
   it("never auto-redeems — redeem only fires on submit", async () => {
     const user = userEvent.setup();
     api.mockResolvedValue({});

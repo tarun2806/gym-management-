@@ -398,10 +398,12 @@ public class MemberInvitationController {
     private void enforceInviteEmailBinding(AppUserPrincipal p, MemberInvitation inv) {
         String intended = inv.getInviteEmail();
         if (intended == null || intended.isBlank()) return;
-        String actual = userRepo.findById(p.uid())
-                .filter(com.gympro.api.model.User::isEmailVerified)
-                .map(com.gympro.api.model.User::getEmail)
-                .orElse(null);
+        var account = userRepo.findById(p.uid()).orElse(null);
+        if (account == null || !account.isEmailVerified()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Please verify your email address before accepting this invitation.");
+        }
+        String actual = account.getEmail();
         if (actual == null || !actual.trim().equalsIgnoreCase(intended.trim())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "This invitation was issued for a different email address.");

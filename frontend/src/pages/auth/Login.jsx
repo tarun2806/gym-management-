@@ -29,6 +29,8 @@ const passwordStrength = (value) => {
   const labels = ["Too short", "Weak", "Fair", "Strong", "Very strong"];
   return { score, label: value ? labels[score] : "" };
 };
+const INVITE_RETURN_KEY = "gympro:invite-return";
+const inviteReturnToken = () => sessionStorage.getItem(INVITE_RETURN_KEY) || "";
 const Login = () => {
   const [mode, setMode] = useState(() => inviteParams().get("mode") === "member" ? "member" : "login");
   const [ownerStep, setOwnerStep] = useState("key");
@@ -50,6 +52,14 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || "/";
+  // Returning from sign-in/sign-up to finish an invite redemption.
+  useEffect(() => {
+    const saved = inviteReturnToken();
+    if (saved) {
+      setMemberToken((t) => t || saved);
+      if (isAuthenticated) setMode("member");
+    }
+  }, [isAuthenticated]);
   const switchMode = (next) => {
     setMode(next);
     setFieldErrors({});
@@ -85,12 +95,16 @@ const Login = () => {
     try {
       if (mode === "login") {
         const result = await login(formData.email.trim(), formData.password);
-        if (result.ok) navigate(redirectTo, { replace: true });
-        else setFormError(result.error || "Unable to sign in.");
+        if (result.ok) {
+          if (inviteReturnToken()) setMode("member");
+          else navigate(redirectTo, { replace: true });
+        } else setFormError(result.error || "Unable to sign in.");
       } else if (mode === "signup") {
         const result = await signUp(formData.email.trim(), formData.password);
-        if (result.ok) navigate(redirectTo, { replace: true });
-        else setFormError(result.error || "Unable to create the account.");
+        if (result.ok) {
+          if (inviteReturnToken()) setMode("member");
+          else navigate(redirectTo, { replace: true });
+        } else setFormError(result.error || "Unable to create the account.");
       } else {
         const result = await resetPassword(formData.email.trim());
         if (result.ok) {
@@ -111,13 +125,19 @@ const Login = () => {
     setGoogleLoading(true);
     try {
       const result = await signInWithGoogle();
-      if (result.ok) navigate(redirectTo, { replace: true });
-      else setFormError(result.error || "Unable to sign in with Google.");
+      if (result.ok) {
+        if (inviteReturnToken()) setMode("member");
+        else navigate(redirectTo, { replace: true });
+      } else setFormError(result.error || "Unable to sign in with Google.");
     } finally {
       setGoogleLoading(false);
     }
   };
   const busy = loading || googleLoading;
+  const startAuthForInvite = (nextMode) => {
+    if (memberToken.trim()) sessionStorage.setItem(INVITE_RETURN_KEY, memberToken.trim());
+    switchMode(nextMode);
+  };
   const strength = passwordStrength(formData.password);
   const inputBase = "w-full rounded-xl border bg-slate-950/60 py-3 pr-12 pl-11 text-[15px] text-white transition-colors placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500/40";
   const inputTone = (invalid) => invalid ? "border-rose-500/60 focus:border-rose-500" : "border-white/10 focus:border-brand-500/70";
@@ -211,8 +231,11 @@ const Login = () => {
                   done={memberDone} setDone={setMemberDone}
                   authenticated={isAuthenticated}
                   userEmail={user?.email}
+                  userVerified={user?.emailVerified}
                   onSignOut={logout}
-                  onExit={() => switchMode("login")}
+                  onSignIn={() => startAuthForInvite("login")}
+                  onSignUp={() => startAuthForInvite("signup")}
+                  onExit={() => startAuthForInvite("login")}
               />}
 
               {mode === "owner" && <OwnerRegister
@@ -532,7 +555,7 @@ const OwnerRegister = ({ step, setStep, form, setForm, error, setError, done, se
   </form>;
 };
 
-const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, setDone, authenticated, userEmail, onSignOut, onExit }) => {
+const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, setDone, authenticated, userEmail, userVerified, onSignOut, onSignIn, onSignUp, onExit }) => {
   const [preview, setPreview] = useState(null);
   const [previewFailed, setPreviewFailed] = useState(false);
 
@@ -551,6 +574,7 @@ const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, s
     setBusy(true); setError("");
     try {
       await api("/api/member-invitations/redeem", { method: "POST", body: { token: token.trim() } });
+      sessionStorage.removeItem(INVITE_RETURN_KEY);
       setDone(true);
       setTimeout(() => window.location.assign("/#/"), 1200);
     } catch (err) {
@@ -567,12 +591,17 @@ const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, s
   const signedInEmail = (userEmail || "").trim();
   const emailMismatch = Boolean(intendedEmail && signedInEmail
     && intendedEmail.toLowerCase() !== signedInEmail.toLowerCase());
+  const emailUnverified = authenticated && userVerified === false && Boolean(intendedEmail);
   const inviteInactive = preview && preview.status !== "pending";
 
   return <form onSubmit={redeem} className="space-y-4">
-    {!authenticated && <p className="rounded-lg bg-amber-500/10 p-3 text-[12px] text-amber-300 ring-1 ring-amber-500/30">
-      Sign in or create an account first, then return here with your invitation token.
-    </p>}
+    {!authenticated && <div className="rounded-xl bg-amber-500/10 p-4 text-[12px] text-amber-300 ring-1 ring-amber-500/30 space-y-3">
+      <p>Sign in or create an account with the email address your gym invited — you'll return here automatically to accept.</p>
+      <div className="flex gap-2">
+        <Button type="button" onClick={onSignIn} className="flex-1">Sign in to accept</Button>
+        <Button type="button" variant="secondary" onClick={onSignUp} className="flex-1">Create account</Button>
+      </div>
+    </div>}
     {authenticated && preview && !inviteInactive && <div className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10 text-[12px] space-y-1">
       <p className="text-slate-300">Joining <span className="font-semibold text-white">{preview.organization_name || "your gym"}</span>{preview.member_name ? <> as <span className="font-semibold text-white">{preview.member_name}</span></> : null}</p>
       {intendedEmail && <p className="text-slate-400">Invitation issued for <span className="font-mono text-slate-200">{intendedEmail}</span></p>}
@@ -581,6 +610,10 @@ const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, s
     {authenticated && inviteInactive && <p className="rounded-lg bg-rose-500/10 p-3 text-[12px] text-rose-300 ring-1 ring-rose-500/30">
       This invitation is {preview.status} and can no longer be used. Ask your gym for a new one.
     </p>}
+    {emailUnverified && <div className="rounded-lg bg-amber-500/10 p-3 text-[12px] text-amber-300 ring-1 ring-amber-500/30 space-y-2">
+      <p>Your email address is not verified yet. Check your inbox for the verification email, then try again.</p>
+      <button type="button" onClick={onSignOut} className="font-semibold text-amber-200 underline">Sign out and use a verified account</button>
+    </div>}
     {emailMismatch && <div className="rounded-lg bg-amber-500/10 p-3 text-[12px] text-amber-300 ring-1 ring-amber-500/30 space-y-2">
       <p>This invitation was issued for <span className="font-semibold">{intendedEmail}</span>, but you are signed in as <span className="font-semibold">{signedInEmail}</span>.</p>
       <button type="button" onClick={onSignOut} className="font-semibold text-amber-200 underline">Sign out and use the correct account</button>
@@ -593,7 +626,7 @@ const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, s
     </div>
     {previewFailed && authenticated && <p className="text-[12px] text-slate-400">Could not load invitation details — check the token before joining.</p>}
     {error && <p className="text-[12px] font-medium text-rose-400">{error}</p>}
-    <Button type="submit" disabled={busy || !authenticated || !token.trim() || emailMismatch || Boolean(inviteInactive)} className="w-full">
+    <Button type="submit" disabled={busy || !authenticated || !token.trim() || emailMismatch || emailUnverified || Boolean(inviteInactive)} className="w-full">
       {busy ? "Joining…" : "Join gym"}
     </Button>
     <button type="button" onClick={onExit} className="w-full text-center text-[12px] text-slate-400 hover:text-slate-200">Back to sign in</button>
