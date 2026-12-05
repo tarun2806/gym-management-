@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# CI only checks out source and runs tests; it does not need repository write access.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -50,7 +54,6 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-
       - name: Lint
         working-directory: frontend
         run: npm run lint
@@ -70,4 +73,3 @@ jobs:
       - name: Production build
         working-directory: frontend
         run: npm run build
-
