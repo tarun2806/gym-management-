@@ -82,7 +82,7 @@ public class MemberInvitationController {
     @GetMapping("/member-invitations")
     public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId,
                                           @RequestParam(required = false) String group) {
-        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+        orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff");
         Instant now = Instant.now();
         List<MemberInvitation> rows = inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId);
         if (!"current".equalsIgnoreCase(group)) {
@@ -168,7 +168,7 @@ public class MemberInvitationController {
     public Map<String, Object> invite(@RequestHeader("X-Org-Id") String orgId,
                                       @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId,
-                "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+                "org_owner", "org_admin", "branch_manager", "staff");
         String memberId = body.get("member_id") != null ? String.valueOf(body.get("member_id")) : null;
         String role = body.get("role") != null ? String.valueOf(body.get("role")) : "member";
         if (!INVITABLE_ROLES.contains(role)) {
@@ -279,7 +279,7 @@ public class MemberInvitationController {
     @GetMapping("/member-invitations/{id}/link")
     public Map<String, Object> link(@RequestHeader("X-Org-Id") String orgId,
                                     @PathVariable String id) {
-        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager", "staff");
+        orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff");
         MemberInvitation inv = inviteRepo.findById(id)
                 .filter(i -> i.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -313,7 +313,7 @@ public class MemberInvitationController {
     public Map<String, Object> resend(@RequestHeader("X-Org-Id") String orgId,
                                       @PathVariable String id,
                                       @RequestBody(required = false) Map<String, Object> body) {
-        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager");
+        orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager");
         MemberInvitation inv = inviteRepo.findById(id)
                 .filter(i -> i.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -347,7 +347,7 @@ public class MemberInvitationController {
     @PostMapping("/member-invitations/{id}/revoke")
     public Map<String, Object> revoke(@RequestHeader("X-Org-Id") String orgId,
                                       @PathVariable String id) {
-        orgContext.requireRole(orgId, "platform_admin", "org_owner", "org_admin", "branch_manager");
+        orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager");
         MemberInvitation inv = inviteRepo.findById(id)
                 .filter(i -> i.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

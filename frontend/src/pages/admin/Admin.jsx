@@ -3,11 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Users, BarChart3, Database, Plus, UserIcon, ShieldCheck, HistoryIcon, ActivityIcon, Building2
  , Shield, Eye, Edit, Trash2, X, Mail, ArrowRight, ChevronRight, Search, Terminal, AlertTriangle, Copy, RefreshCw } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOrganization } from "../../contexts/OrganizationContext";
 import { firebaseConfig } from "../../lib/firebase";
 import { api } from "../../lib/api";
 import { initializeApp, deleteApp } from "firebase/app";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "firebase/auth";
-import { assignableRoles, mapLegacyRole } from "../../lib/permissions";
+import { assignableRoles, mapLegacyRole, resolveOrgRole } from "../../lib/permissions";
 import { memberInviteService } from "../../lib/services";
 import { logAudit } from "../../lib/audit";
 import { exportToJson } from "../../utils/export";
@@ -26,7 +27,11 @@ const authErrorText = (error) => {
   }
 };
 const Admin = () => {
-  const { user, logout, can } = useAuth();
+  const { user, logout } = useAuth();
+  const { hasPermission: can, memberships, currentOrganization } = useOrganization();
+  // Org role comes from the selected organization's membership only — the
+  // platform_admin flag must never imply org_owner/org_admin here.
+  const orgRole = resolveOrgRole(memberships, currentOrganization?.id);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
@@ -185,16 +190,16 @@ const Admin = () => {
     try {
       setSubmitLoading(true);
       const normalizedRole = formData.role === "owner" || formData.role === "admin" || formData.role === "manager" || formData.role === "user" ? mapLegacyRole(formData.role) : formData.role;
-      const allowedRoles = assignableRoles(user?.role);
+      const allowedRoles = assignableRoles(orgRole);
       if (!allowedRoles.includes(normalizedRole)) {
         showNotification("Not authorized to create account with this role", "error");
         return;
       }
-      if (normalizedRole === "org_owner" && String(user?.role) !== "org_owner") {
+      if (normalizedRole === "org_owner" && orgRole !== "org_owner") {
         showNotification("Only owner can create owner accounts", "error");
         return;
       }
-      if (normalizedRole === "org_admin" && String(user?.role) !== "org_owner") {
+      if (normalizedRole === "org_admin" && orgRole !== "org_owner") {
         showNotification("Only owner can create admin accounts", "error");
         return;
       }
@@ -238,7 +243,7 @@ const Admin = () => {
     try {
       setSubmitLoading(true);
       const normalizedRole = formData.role === "owner" || formData.role === "admin" || formData.role === "manager" || formData.role === "user" ? mapLegacyRole(formData.role) : formData.role;
-      const allowedRoles = assignableRoles(user?.role);
+      const allowedRoles = assignableRoles(orgRole);
       if (!allowedRoles.includes(normalizedRole)) {
         showNotification("Not authorized to assign this role", "error");
         return;
@@ -247,8 +252,7 @@ const Admin = () => {
         showNotification("Cannot promote yourself to owner", "error");
         return;
       }
-      const userRoleStr = String(user?.role || "");
-      const isOwner = userRoleStr === "org_owner" || userRoleStr === "owner";
+      const isOwner = orgRole === "org_owner";
       if ((normalizedRole === "org_owner" || normalizedRole === "owner" || normalizedRole === "org_admin" || normalizedRole === "admin") && !isOwner) {
         showNotification("Only owner can assign owner or admin roles", "error");
         return;
@@ -874,7 +878,7 @@ const Admin = () => {
     value={formData.role || "member"}
     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
   >
-                    {assignableRoles(user?.role).filter((r) => r !== "member").map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+                    {assignableRoles(orgRole).filter((r) => r !== "member").map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
                   </select>
                 </div>
               </div>
@@ -926,7 +930,7 @@ const Admin = () => {
     value={formData.role || "member"}
     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
   >
-                    {assignableRoles(user?.role).filter((r) => r !== "member").map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+                    {assignableRoles(orgRole).filter((r) => r !== "member").map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
                   </select>
                 </div>
               </div>

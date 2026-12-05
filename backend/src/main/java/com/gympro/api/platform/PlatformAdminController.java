@@ -89,6 +89,46 @@ public class PlatformAdminController {
         }
     }
 
+    /**
+     * Platform-admin gate for privileged READ endpoints. Every attempt —
+     * authorized or denied — is written to system_logs with the caller's uid,
+     * the action name, the resource id and an explicit outcome. Audit writes
+     * are best-effort: a logging failure must never break the read itself.
+     */
+    private void requirePlatformAdminAudited(String action, String targetType, String targetId) {
+        try {
+            requirePlatformAdmin();
+        } catch (ResponseStatusException e) {
+            auditRead(action, targetType, targetId, false);
+            throw e;
+        }
+    }
+
+    private void auditRead(String action, String targetType, String targetId, boolean success) {
+        SystemLog log = new SystemLog();
+        log.setId(UUID.randomUUID().toString());
+        log.setLevel(success ? "info" : "warning");
+        log.setAction(action);
+        log.setMessage("outcome=" + (success ? "success" : "failure"));
+        log.setUserId(callerUid());
+        log.setTargetType(targetType);
+        log.setTargetId(targetId);
+        log.setCreatedAt(Instant.now());
+        try {
+            logRepository.save(log);
+        } catch (Exception ignored) {
+            // Audit must never break the underlying endpoint.
+        }
+    }
+
+    private String callerUid() {
+        try {
+            return orgContext.principal().uid();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void audit(String action, String detail) {
         SystemLog log = new SystemLog();
         log.setId(UUID.randomUUID().toString());
@@ -97,7 +137,11 @@ public class PlatformAdminController {
         log.setMessage(detail);
         log.setUserId(orgContext.principal().uid());
         log.setCreatedAt(Instant.now());
-        logRepository.save(log);
+        try {
+            logRepository.save(log);
+        } catch (Exception ignored) {
+            // Audit must never break the underlying endpoint.
+        }
     }
 
     /** Issue a new owner activation key — raw token returned ONCE. */
@@ -125,8 +169,8 @@ public class PlatformAdminController {
     /** List key metadata — never includes hashes or raw tokens. */
     @GetMapping("/activation-keys")
     public List<Map<String, Object>> listKeys() {
-        requirePlatformAdmin();
-        return keyRepository.findAllByOrderByCreatedAtDesc().stream()
+        requirePlatformAdminAudited("platform.activation_keys_listed", "activation_keys", null);
+        List<Map<String, Object>> rows = keyRepository.findAllByOrderByCreatedAtDesc().stream()
                 .map(k -> Map.<String, Object>of(
                         "id", k.getId(),
                         "label", k.getLabel() != null ? k.getLabel() : "",
@@ -137,6 +181,8 @@ public class PlatformAdminController {
                         "redeemed_at", k.getRedeemedAt() != null ? k.getRedeemedAt().toString() : "",
                         "revoked_at", k.getRevokedAt() != null ? k.getRevokedAt().toString() : ""))
                 .toList();
+        auditRead("platform.activation_keys_listed", "activation_keys", null, true);
+        return rows;
     }
 
     @PostMapping("/activation-keys/{id}/revoke")
@@ -169,8 +215,10 @@ public class PlatformAdminController {
 
     @GetMapping("/subscription-plans")
     public List<SubscriptionPlan> listPlans() {
-        requirePlatformAdmin();
-        return planRepository.findAllByOrderByCreatedAtDesc();
+        requirePlatformAdminAudited("platform.subscription_plans_listed", "subscription_plans", null);
+        List<SubscriptionPlan> plans = planRepository.findAllByOrderByCreatedAtDesc();
+        auditRead("platform.subscription_plans_listed", "subscription_plans", null, true);
+        return plans;
     }
 
     @PostMapping("/subscription-plans")
@@ -250,7 +298,7 @@ public class PlatformAdminController {
 
     @GetMapping("/organizations/{id}")
     public Map<String, Object> organizationDetails(@PathVariable String id) {
-        requirePlatformAdmin();
+        requirePlatformAdminAudited("platform.organization_viewed", "organization", id);
         Organization o = organizationRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Map<String, Object> m = new java.util.LinkedHashMap<>();
@@ -275,6 +323,7 @@ public class PlatformAdminController {
         m.put("events", subscriptionEventRepository
                 .findByOrganizationIdOrderByCreatedAtDesc(id).stream()
                 .limit(50).map(this::eventView).toList());
+        auditRead("platform.organization_viewed", "organization", id, true);
         return m;
     }
 
@@ -312,7 +361,7 @@ public class PlatformAdminController {
 
     @GetMapping("/metrics")
     public Map<String, Object> metrics() {
-        requirePlatformAdmin();
+        requirePlatformAdminAudited("platform.metrics_viewed", "metrics", null);
         Instant now = Instant.now();
         long totalOrgs = organizationRepository.count();
         long suspended = organizationRepository.findAll().stream()
@@ -338,7 +387,7 @@ public class PlatformAdminController {
                 .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
         long owners = membershipRepository.findAll().stream()
                 .filter(m -> "org_owner".equals(m.getRole())).count();
-        return Map.of(
+        Map<String, Object> out = Map.of(
                 "total_organizations", totalOrgs,
                 "active_organizations", totalOrgs - suspended,
                 "suspended_organizations", suspended,
@@ -349,6 +398,8 @@ public class PlatformAdminController {
                 "renewals_due_soon", renewalsDueSoon,
                 "total_gym_owners", owners,
                 "verified_revenue", revenue);
+        auditRead("platform.metrics_viewed", "metrics", null, true);
+        return out;
     }
 
     private Map<String, Object> paymentView(SubscriptionPayment p) {

@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from "react";
 import { subscriptionService } from "../../lib/services";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { resolveOrgRole } from "../../lib/permissions";
-import { useAuth } from "../../contexts/AuthContext";
 
 const STATUS_STYLE = {
   TRIALING: ["Free trial", "bg-amber-100 text-amber-700"],
@@ -32,9 +31,8 @@ export default function Subscription() {
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const { user } = useAuth();
   const { memberships, currentOrganization, isLoading: orgLoading } = useOrganization();
-  const orgRole = resolveOrgRole(memberships, currentOrganization?.id, user?.role);
+  const orgRole = resolveOrgRole(memberships, currentOrganization?.id);
   const isOwner = orgRole === "org_owner";
 
   const refresh = useCallback(async () => {

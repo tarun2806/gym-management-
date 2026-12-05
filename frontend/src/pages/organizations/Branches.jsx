@@ -9,8 +9,8 @@ import { mapBranch } from "../../contexts/OrganizationContext";
 import { Button, Card } from "../../components/ui";
 const Branches = () => {
   const { notify } = useToast();
-  const { user, can } = useAuth();
-  const { currentOrganization, currentBranch, setCurrentBranch } = useOrganization();
+  const { user } = useAuth();
+  const { currentOrganization, currentBranch, setCurrentBranch, hasPermission: can } = useOrganization();
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);

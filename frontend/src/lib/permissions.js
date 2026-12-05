@@ -1,27 +1,3 @@
-const ALL = [
-  "dashboard",
-  "members.view",
-  "members.create",
-  "trainers.view",
-  "trainers.create",
-  "attendance",
-  "classes",
-  "workouts",
-  "diet",
-  "equipment.view",
-  "equipment.manage",
-  "plans",
-  "payments",
-  "reports",
-  "settings.gym",
-  "admin",
-  "organizations.view",
-  "organizations.create",
-  "organizations.manage",
-  "branches.view",
-  "branches.create",
-  "branches.manage"
-];
 const OPERATIONAL = [
   "dashboard",
   "members.view",
@@ -32,8 +8,10 @@ const OPERATIONAL = [
   "equipment.view"
 ];
 const ROLE_CAPABILITIES = {
-  // Platform Admin: platform-level administration
-  platform_admin: ALL,
+  // NOTE: platform_admin is deliberately absent. It is a platform-level flag
+  // (users.platform_admin), never an organization membership role, so it must
+  // never resolve to organization capabilities. Platform admins who also hold
+  // a real org membership get that membership's role instead.
   // Organization Owner: full access to their organization
   org_owner: [
     "dashboard",
@@ -51,6 +29,7 @@ const ROLE_CAPABILITIES = {
     "payments",
     "reports",
     "settings.gym",
+    "admin",
     "organizations.view",
     "organizations.manage",
     "branches.view",
@@ -74,6 +53,7 @@ const ROLE_CAPABILITIES = {
     "payments",
     "reports",
     "settings.gym",
+    "admin",
     "organizations.view",
     "branches.view",
     "branches.create",
@@ -114,26 +94,22 @@ const normalizeRole = (role) => {
 };
 /** Roles that may see the management dashboard. */
 const MANAGEMENT_ROLES = new Set([
-  "platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer"
+  "org_owner", "org_admin", "branch_manager", "staff", "trainer"
 ]);
 /**
  * Resolve the effective role for a membership list + selected org.
  * Returns the normalized role, or null when no active membership exists
  * for that org — callers must treat null as "no management access".
+ * platform_admin is never returned: the flag is platform-level authority,
+ * not an organization role.
  */
-const resolveOrgRole = (memberships, orgId, fallbackGlobalRole) => {
+const resolveOrgRole = (memberships, orgId) => {
   const membership = (memberships ?? []).find((m) => m.org_id === orgId);
-  const role = normalizeRole(membership?.role);
-  if (role) return role;
-  // Platform admins are not org members; their authority is platform-level.
-  if (normalizeRole(fallbackGlobalRole) === "platform_admin") return "platform_admin";
-  return null;
+  return normalizeRole(membership?.role);
 };
 const assignableRoles = (role) => {
   const normalizedRole = role && (role === "owner" || role === "admin" || role === "manager" || role === "user") ? mapLegacyRole(role) : role;
   switch (normalizedRole) {
-    case "platform_admin":
-      return ["platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer", "member"];
     case "org_owner":
       return ["org_owner", "org_admin", "branch_manager", "staff", "trainer", "member"];
     case "org_admin":

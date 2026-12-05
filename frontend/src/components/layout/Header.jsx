@@ -26,8 +26,7 @@ const Header = ({ onMenuClick }) => {
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const fallback = user?.platformAdmin ? "platform_admin" : user?.role;
-  const orgRole = resolveOrgRole(memberships, currentOrganization?.id, fallback);
+  const orgRole = resolveOrgRole(memberships, currentOrganization?.id);
   const isAdmin = can("admin");
   const canMembership = can("members.view");
   const canEquipment = can("equipment.view");

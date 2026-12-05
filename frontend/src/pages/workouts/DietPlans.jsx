@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Utensils, Apple, Target, Flame, Droplets, Egg, Leaf, Zap, ChefHat
  , ArrowRight, Trash2, Calendar, AlertCircle, Cpu, History, Scale } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOrganization } from "../../contexts/OrganizationContext";
 import { logAudit } from "../../lib/audit";
 import { api } from "../../lib/api";
 import { memberService } from "../../lib/services";
@@ -72,7 +73,8 @@ const MEAL_TEMPLATES = {
   }
 };
 const DietPlans = () => {
-  const { user, can } = useAuth();
+  const { user } = useAuth();
+  const { hasPermission: can } = useOrganization();
   const canManage = can("diet");
   const [activeTab, setActiveTab] = useState(canManage ? "generator" : "my-plans");
   const [isGenerating, setIsGenerating] = useState(false);

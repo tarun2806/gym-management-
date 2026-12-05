@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { CalendarClock, Wrench, CheckCheck
  , Bell, Inbox, Check, ArrowRight, AlertTriangle } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOrganization } from "../../contexts/OrganizationContext";
 import { useToast } from "../../components/ui/Toast";
 import {
   fetchNotifications,
@@ -21,7 +22,8 @@ const relTime = (ts) => {
 };
 const Notifications = () => {
   const navigate = useNavigate();
-  const { user, can } = useAuth();
+  const { user } = useAuth();
+  const { hasPermission: can } = useOrganization();
   const { notify } = useToast();
   const opts = {
     membership: can("members.view"),

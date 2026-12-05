@@ -3,14 +3,15 @@ import { Plus  , Building2, Edit, Trash2, X, MapPin, Users, CheckCircle } from "
 import { useToast } from "../../components/ui/Toast";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { resolveOrgRole } from "../../lib/permissions";
 import { api } from "../../lib/api";
 import { logAudit } from "../../lib/audit";
 import { mapOrg } from "../../contexts/OrganizationContext";
 import { Button, Card } from "../../components/ui";
 const Organizations = () => {
   const { notify } = useToast();
-  const { user, can } = useAuth();
-  const { currentOrganization, setCurrentOrganization } = useOrganization();
+  const { user } = useAuth();
+  const { currentOrganization, setCurrentOrganization, memberships } = useOrganization();
   const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -135,11 +136,23 @@ const Organizations = () => {
     setCurrentOrganization(org);
     notify(`Switched to ${org.name}`, "success");
   };
-  const filteredOrgs = organizations.filter((o) => {
-    if (can("admin")) return true;
-    if (can("organizations.manage") && o.owner_id === user?.id) return true;
-    return false;
-  });
+  // Org permissions come from each organization's own membership — the
+  // platform_admin flag alone never grants edit/delete here. Platform admins
+  // keep platform-level management (view all orgs, create org) only.
+  const orgRoleFor = (orgId) => resolveOrgRole(memberships, orgId);
+  const canViewOrg = (o) => {
+    if (user?.platformAdmin) return true;
+    const r = orgRoleFor(o.id);
+    return r === "org_owner" || r === "org_admin" || o.owner_id === user?.id;
+  };
+  // PUT /api/organizations/{id} requires org_owner/org_admin membership.
+  const canEditOrg = (o) => {
+    const r = orgRoleFor(o.id);
+    return r === "org_owner" || r === "org_admin";
+  };
+  // DELETE /api/organizations/{id} requires an org_owner membership.
+  const canDeleteOrg = (o) => orgRoleFor(o.id) === "org_owner";
+  const filteredOrgs = organizations.filter(canViewOrg);
   if (loading) {
     return <div className="h-[60vh] flex items-center justify-center">
         <div className="animate-spin h-8 w-8 border-4 border-slate-900 border-t-transparent rounded-full" />
@@ -167,16 +180,16 @@ const Organizations = () => {
                   <button onClick={() => handleSwitchOrg(org)} className="p-2 text-slate-400 hover:text-indigo-600 transition-colors" title="Switch to this organization">
                     <CheckCircle className="h-4 w-4" />
                   </button>
-                  {(can("admin") || org.owner_id === user?.id) && <>
-                      <button onClick={() => {
+                  {(canEditOrg(org) || canDeleteOrg(org)) && <>
+                      {canEditOrg(org) && <button onClick={() => {
     setSelectedOrg(org);
     setShowEditModal(true);
   }} className="p-2 text-slate-400 hover:text-emerald-600 transition-colors">
                         <Edit className="h-4 w-4" />
-                      </button>
-                      <button onClick={() => handleDeleteOrg(org.id)} className="p-2 text-slate-400 hover:text-rose-600 transition-colors">
+                      </button>}
+                      {canDeleteOrg(org) && <button onClick={() => handleDeleteOrg(org.id)} className="p-2 text-slate-400 hover:text-rose-600 transition-colors">
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </button>}
                     </>}
                 </div>
               </div>

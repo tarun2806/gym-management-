@@ -53,9 +53,13 @@ public class OrgContextService {
         return p;
     }
 
-    /** Deterministic role precedence when a user holds multiple memberships in one org. */
+    /**
+     * Deterministic role precedence when a user holds multiple memberships in one org.
+     * Organization membership roles only — platform_admin is a users-table flag,
+     * never a membership role, so it has no rank here.
+     */
     private static final Map<String, Integer> ROLE_RANK = Map.of(
-            "platform_admin", 0, "org_owner", 1, "org_admin", 2, "branch_manager", 3,
+            "org_owner", 1, "org_admin", 2, "branch_manager", 3,
             "staff", 4, "trainer", 5, "member", 6);
 
     /**
@@ -90,7 +94,7 @@ public class OrgContextService {
 
     /** Roles allowed to read organization-wide management data. */
     public static final String[] BACKOFFICE_ROLES = {
-            "platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer"
+            "org_owner", "org_admin", "branch_manager", "staff", "trainer"
     };
 
     /**
@@ -102,27 +106,27 @@ public class OrgContextService {
      */
     /** Front-desk operations: members, trainers, attendance, classes, equipment/inventory. */
     public static final String[] OPS_ROLES = {
-            "platform_admin", "org_owner", "org_admin", "branch_manager", "staff"
+            "org_owner", "org_admin", "branch_manager", "staff"
     };
 
     /** Organization finances: payments, invoices, expenses, payroll, revenue. */
     public static final String[] FINANCE_ROLES = {
-            "platform_admin", "org_owner", "org_admin"
+            "org_owner", "org_admin"
     };
 
     /** Workout/diet plan management (mirrors frontend workouts|diet capabilities). */
     public static final String[] PLAN_ROLES = {
-            "platform_admin", "org_owner", "org_admin", "branch_manager", "trainer"
+            "org_owner", "org_admin", "branch_manager", "trainer"
     };
 
     /** Gym configuration (mirrors frontend settings.gym capability). */
     public static final String[] SETTINGS_ROLES = {
-            "platform_admin", "org_owner", "org_admin", "branch_manager"
+            "org_owner", "org_admin", "branch_manager"
     };
 
     /** Membership plan catalog management (mirrors frontend plans capability). */
     public static final String[] PLAN_ADMIN_ROLES = {
-            "platform_admin", "org_owner", "org_admin", "branch_manager"
+            "org_owner", "org_admin", "branch_manager"
     };
 
     public OrganizationMembership requireBackoffice(String orgId) {

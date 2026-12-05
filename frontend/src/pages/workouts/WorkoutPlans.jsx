@@ -3,6 +3,7 @@ import { Plus, ListFilter, Zap, CalendarCheck
  , ChevronRight, Dumbbell, Calendar, Trash2, X, Play, User, Flame, Target, TrendingUp, UserCheck } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
 import { logAudit } from "../../lib/audit";
 import { memberService, trainerService } from "../../lib/services";
@@ -10,7 +11,8 @@ import { WORKOUT_OBJECTIVES, WORKOUT_LEVELS, MUSCLE_GROUPS, computeCompletionSta
 import { Button, Card } from "../../components/ui";
 const WorkoutPlans = () => {
   const { notify } = useToast();
-  const { user, can } = useAuth();
+  const { user } = useAuth();
+  const { hasPermission: can } = useOrganization();
   const canManage = can("workouts");
   const [plans, setPlans] = useState([]);
   const [members, setMembers] = useState([]);

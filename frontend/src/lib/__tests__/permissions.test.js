@@ -137,12 +137,23 @@ describe("assignableRoles", () => {
   it("undefined role cannot assign any role", () => {
     expect(assignableRoles(void 0)).toEqual([]);
   });
+  it("platform_admin is never an assignable organization role", () => {
+    for (const role of ["platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "member"]) {
+      expect(assignableRoles(role)).not.toContain("platform_admin");
+    }
+    expect(assignableRoles("platform_admin")).toEqual([]);
+  });
 });
 describe("normalizeRole", () => {
-  it("passes canonical roles through", () => {
-    for (const role of ["platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer", "member"]) {
+  it("passes canonical org roles through", () => {
+    for (const role of ["org_owner", "org_admin", "branch_manager", "staff", "trainer", "member"]) {
       expect(normalizeRole(role)).toBe(role);
     }
+  });
+  it("never resolves platform_admin to an organization role", () => {
+    // platform_admin is a platform-level flag, not a membership role — it
+    // must fail closed to member rather than imply org permissions.
+    expect(normalizeRole("platform_admin")).toBe("member");
   });
   it("maps legacy role strings to canonical roles", () => {
     expect(normalizeRole("user")).toBe("member");
@@ -163,21 +174,24 @@ describe("resolveOrgRole", () => {
     { org_id: "org-c", role: "user" }
   ];
   it("returns the selected org's role, not the global maximum", () => {
-    expect(resolveOrgRole(memberships, "org-b", "org_owner")).toBe("member");
-    expect(resolveOrgRole(memberships, "org-a", "member")).toBe("org_owner");
+    expect(resolveOrgRole(memberships, "org-b")).toBe("member");
+    expect(resolveOrgRole(memberships, "org-a")).toBe("org_owner");
   });
   it("normalizes legacy roles from membership rows", () => {
-    expect(resolveOrgRole(memberships, "org-c", "org_owner")).toBe("member");
+    expect(resolveOrgRole(memberships, "org-c")).toBe("member");
   });
   it("returns null when the user has no membership in the selected org", () => {
-    expect(resolveOrgRole(memberships, "org-x", "org_owner")).toBeNull();
-    expect(resolveOrgRole([], "org-a", "member")).toBeNull();
+    expect(resolveOrgRole(memberships, "org-x")).toBeNull();
+    expect(resolveOrgRole([], "org-a")).toBeNull();
     expect(resolveOrgRole(null, "org-a")).toBeNull();
   });
-  it("only platform_admin falls back to the global role", () => {
-    expect(resolveOrgRole([], "org-x", "platform_admin")).toBe("platform_admin");
-    expect(resolveOrgRole([], "org-x", "org_owner")).toBeNull();
-    expect(resolveOrgRole([], "org-x", "staff")).toBeNull();
+  it("platform_admin is never an organization role — flag alone grants nothing", () => {
+    // A platform admin with no membership gets null (no org permissions);
+    // a real org_owner membership resolves to org_owner instead.
+    expect(resolveOrgRole([], "org-x")).toBeNull();
+    expect(resolveOrgRole([{ org_id: "org-x", role: "org_owner" }], "org-x")).toBe("org_owner");
+    expect(roleHas(resolveOrgRole([], "org-x"), "organizations.manage")).toBe(false);
+    expect(roleHas(resolveOrgRole([{ org_id: "org-x", role: "org_owner" }], "org-x"), "organizations.manage")).toBe(true);
   });
 });
 describe("roleHas with legacy roles", () => {
@@ -189,9 +203,10 @@ describe("roleHas with legacy roles", () => {
   });
 });
 describe("MANAGEMENT_ROLES", () => {
-  it("excludes member so members can never resolve to the management dashboard", () => {
+  it("excludes member and platform_admin so neither reaches the tenant dashboard", () => {
     expect(MANAGEMENT_ROLES.has("member")).toBe(false);
-    for (const role of ["platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer"]) {
+    expect(MANAGEMENT_ROLES.has("platform_admin")).toBe(false);
+    for (const role of ["org_owner", "org_admin", "branch_manager", "staff", "trainer"]) {
       expect(MANAGEMENT_ROLES.has(role)).toBe(true);
     }
   });

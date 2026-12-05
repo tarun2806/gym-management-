@@ -236,16 +236,17 @@ public class OrgController {
         return organizationRepository.save(o);
     }
 
-    /** Platform admin or org owner may delete (cascades handled at app level). */
+    /** Org owner may delete (cascades handled at app level). Platform admins
+     *  have no membership role — org deletion stays owner-only here; vendor
+     *  suspension/reactivation lives under /api/platform. */
     @DeleteMapping("/organizations/{orgId}")
     @Transactional
     public org.springframework.http.ResponseEntity<Void> deleteOrganization(@PathVariable String orgId) {
         AppUserPrincipal p = orgContext.principal();
-        boolean platformAdmin = p.memberships().stream().anyMatch(m -> "platform_admin".equals(m.role()));
         boolean owner = p.memberships().stream()
                 .anyMatch(m -> m.organizationId().equals(orgId) && "org_owner".equals(m.role()));
-        if (!platformAdmin && !owner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner or platform admin can delete");
+        if (!owner) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can delete");
         }
         organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

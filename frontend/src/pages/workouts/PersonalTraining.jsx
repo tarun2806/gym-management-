@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Dumbbell, Calendar, CheckCircle  , X } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
-import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
 import { Button, Card } from "../../components/ui";
 const PersonalTraining = () => {
   const { notify } = useToast();
-  const { can } = useAuth();
+  const { hasPermission: can } = useOrganization();
   const { currentOrganization, currentBranch } = useOrganization();
   const [packages, setPackages] = useState([]);
   const [sessions, setSessions] = useState([]);

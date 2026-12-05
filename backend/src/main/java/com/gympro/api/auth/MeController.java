@@ -236,8 +236,9 @@ public class MeController {
     }
 
     private static int rank(String role) {
+        // Organization membership roles only — platform_admin is a users-table
+        // flag surfaced separately as profile.platform_admin, never a role here.
         return switch (role == null ? "" : role) {
-            case "platform_admin" -> 7;
             case "org_owner" -> 6;
             case "org_admin" -> 5;
             case "branch_manager" -> 4;

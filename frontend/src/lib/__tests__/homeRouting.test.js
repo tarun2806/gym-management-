@@ -39,4 +39,15 @@ describe("resolveHomeTarget", () => {
     const stale = { platformAdmin: true, role: "member", profileError: false };
     expect(resolveHomeTarget({ user: stale, memberships: [], orgId: null })).toBe("platform");
   });
+
+  it("platform admin with a real org_owner membership routes to the dashboard", () => {
+    const memberships = [{ org_id: "org-1", role: "org_owner" }];
+    expect(resolveHomeTarget({ user: admin, memberships, orgId: "org-1" })).toBe("dashboard");
+  });
+
+  it("platform admin viewing an org they do not belong to gets no tenant role", () => {
+    const memberships = [{ org_id: "org-1", role: "org_owner" }];
+    // Selected org-2 has no membership → platform scope, never owner rights.
+    expect(resolveHomeTarget({ user: admin, memberships, orgId: "org-2" })).toBe("platform");
+  });
 });

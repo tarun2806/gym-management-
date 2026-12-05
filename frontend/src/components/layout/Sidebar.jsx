@@ -78,8 +78,7 @@ const Sidebar = ({ onClose }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { hasPermission, memberships, currentOrganization } = useOrganization();
-  const fallback = user?.platformAdmin ? "platform_admin" : user?.role;
-  const orgRole = resolveOrgRole(memberships, currentOrganization?.id, fallback);
+  const orgRole = resolveOrgRole(memberships, currentOrganization?.id);
   const handleLogout = async () => {
     await logout();
     navigate("/login");

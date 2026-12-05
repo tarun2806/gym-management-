@@ -44,7 +44,7 @@ public class DashboardController {
     @GetMapping
     public Map<String, Object> summary(@RequestHeader("X-Org-Id") String orgId) {
         com.gympro.api.model.OrganizationMembership m = orgContext.requireRole(orgId,
-                "platform_admin", "org_owner", "org_admin", "branch_manager", "staff", "trainer");
+                "org_owner", "org_admin", "branch_manager", "staff", "trainer");
         String branch = orgContext.readBranchScope(m);
         var orgZone = orgContext.orgZone(orgId);
         LocalDate today = LocalDate.now(orgZone);

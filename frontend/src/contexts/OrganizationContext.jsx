@@ -189,11 +189,15 @@ const OrganizationProvider = ({ children }) => {
     const match = branches.find((b) => b.id === stored);
     if (match) setCurrentBranchState(match);
   }, [user, currentOrganization, branches, currentBranch]);
+  // Platform-level organization management is the only capability the
+  // platform_admin flag may grant without an org membership — it mirrors the
+  // backend, where /api/organizations lists every org for platform admins.
+  // Org-scoped permissions (edit/delete org, branches, staff, finance) always
+  // require a real membership role in the selected organization.
+  const PLATFORM_ONLY_CAPABILITIES = new Set(["organizations.view", "organizations.create"]);
   const hasPermission = useCallback((permission) => {
-    // Role comes from the selected org's membership only. The global
-    // highest-privilege role is never used — except platform_admin, whose
-    // authority is platform-level rather than org-scoped.
-    const role = resolveOrgRole(memberships, currentOrganization?.id, user?.role);
+    if (user?.platformAdmin && PLATFORM_ONLY_CAPABILITIES.has(permission)) return true;
+    const role = resolveOrgRole(memberships, currentOrganization?.id);
     return roleHas(role, permission);
   }, [memberships, currentOrganization, user]);
   const switchOrganization = useCallback((orgId) => {

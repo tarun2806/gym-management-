@@ -415,18 +415,52 @@ public class AdminController {
         return systemLogRepository.findTop50ByOrgIdOrderByCreatedAtDesc(orgId);
     }
 
+    /**
+     * Client-supplied audit entries are application events only. The action
+     * must be a plain snake_case token — server-owned namespaces
+     * (platform.*, membership.*, member.*, owner.*) can never be forged, and
+     * the actor is always the authenticated principal: user_id comes from the
+     * token and user_name from the verified Firebase email, never the body.
+     */
+    private static final java.util.regex.Pattern CLIENT_ACTION =
+            java.util.regex.Pattern.compile("^[a-z0-9_]{1,64}$");
+    private static final List<String> RESERVED_ACTION_PREFIXES = List.of(
+            "platform_", "membership_", "member_", "owner_");
+    private static final List<String> CLIENT_LEVELS = List.of("info", "warning", "error");
+    private static final int MAX_MESSAGE_LENGTH = 1000;
+
     /** Append an audit entry — back-office members may log their own actions. */
     @PostMapping("/logs")
     public SystemLog addLog(@RequestHeader("X-Org-Id") String orgId,
                             @RequestBody Map<String, Object> body) {
         orgContext.requireOps(orgId);
+        String action = str(body, "action");
+        if (action == null || !CLIENT_ACTION.matcher(action).matches()
+                || RESERVED_ACTION_PREFIXES.stream().anyMatch(action::startsWith)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "action must be a client audit token (e.g. org_delete)");
+        }
+        String level = strOr(body, "level", "info");
+        if (!CLIENT_LEVELS.contains(level)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid level");
+        }
+        String message = str(body, "message");
+        if (message == null || message.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "message is required");
+        }
+        if (message.length() > MAX_MESSAGE_LENGTH) {
+            message = message.substring(0, MAX_MESSAGE_LENGTH);
+        }
+        AppUserPrincipal p = orgContext.principal();
         SystemLog l = new SystemLog();
         l.setId(UUID.randomUUID().toString());
-        l.setLevel(strOr(body, "level", "info"));
-        l.setMessage(str(body, "message"));
-        l.setUserName(str(body, "user_name"));
-        l.setUserId(orgContext.principal().uid());
-        l.setAction(str(body, "action"));
+        l.setLevel(level);
+        l.setMessage(message);
+        // Verified token email is the display identity; a client-supplied
+        // user_name could impersonate another actor, so it is never trusted.
+        l.setUserName(p.email() != null && !p.email().isBlank() ? p.email() : p.uid());
+        l.setUserId(p.uid());
+        l.setAction(action);
         l.setOrgId(orgId);
         l.setCreatedAt(Instant.now());
         return systemLogRepository.save(l);
