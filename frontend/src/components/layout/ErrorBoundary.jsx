@@ -18,7 +18,7 @@ class ErrorBoundary extends Component {
             <p className="text-slate-600 mb-4">An unexpected error occurred. Please refresh the page.</p>
             <button
         onClick={() => window.location.reload()}
-        className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition"
+        className="w-full bg-brand-600 text-white py-2 px-4 rounded-lg hover:bg-brand-700 transition"
       >
               Refresh Page
             </button>

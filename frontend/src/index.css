@@ -17,9 +17,14 @@
     @apply font-display tracking-tight;
   }
 
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+
   :focus-visible {
-    outline: 2px solid rgb(13 148 136);
+    outline: 2px solid rgb(79 70 229);
     outline-offset: 2px;
+    border-radius: 4px;
   }
 
   input[type="number"]::-webkit-outer-spin-button,
@@ -27,23 +32,156 @@
     -webkit-appearance: none;
     margin: 0;
   }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 }
 
 @layer components {
+  /* ---------- Buttons ---------- */
   .btn-brand {
-    @apply inline-flex items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-glow-brand transition hover:bg-brand-600;
+    @apply inline-flex items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-glow-brand transition hover:bg-brand-600 active:scale-[0.98];
   }
 
+  /* ---------- Surfaces ---------- */
   .surface-card {
     @apply rounded-2xl border border-slate-200 bg-white shadow-card;
   }
 
+  .surface-card-hover {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover;
+  }
+
+  .surface-inset {
+    @apply rounded-xl border border-slate-200 bg-slate-50/60;
+  }
+
+  /* ---------- Page & section headers ---------- */
   .page-title {
     @apply font-display text-2xl font-semibold text-slate-900 sm:text-3xl;
   }
 
   .page-subtitle {
     @apply mt-1 text-sm text-slate-500;
+  }
+
+  .page-header {
+    @apply flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between;
+  }
+
+  .section-title {
+    @apply text-base font-bold text-slate-900;
+  }
+
+  .section-subtitle {
+    @apply mt-0.5 text-sm text-slate-500;
+  }
+
+  /* ---------- Metrics ---------- */
+  .stat-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500;
+  }
+
+  .stat-value {
+    @apply mt-1.5 font-display text-2xl font-bold tracking-tight text-slate-900;
+  }
+
+  .stat-card {
+    @apply surface-card surface-card-hover flex h-full min-w-0 flex-col p-5;
+  }
+
+  /* ---------- Forms ---------- */
+  .field-input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-xs font-medium text-rose-600;
+  }
+
+  /* ---------- Badges & status ---------- */
+  .status-badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider;
+  }
+
+  .badge-neutral { @apply border-slate-200 bg-slate-100 text-slate-600; }
+  .badge-success { @apply border-emerald-200 bg-emerald-50 text-emerald-700; }
+  .badge-warning { @apply border-amber-200 bg-amber-50 text-amber-700; }
+  .badge-danger  { @apply border-rose-200 bg-rose-50 text-rose-700; }
+  .badge-info    { @apply border-brand-200 bg-brand-50 text-brand-700; }
+
+  /* ---------- Tables ---------- */
+  .data-table {
+    @apply w-full min-w-[640px] border-collapse text-sm;
+  }
+
+  .data-table thead th {
+    @apply border-b border-slate-200 px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500;
+  }
+
+  .data-table tbody td {
+    @apply border-b border-slate-100 px-4 py-3 align-middle text-slate-700;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-slate-50/70;
+  }
+
+  .table-scroll {
+    @apply overflow-x-auto scrollbar-thin;
+  }
+
+  /* ---------- Empty & loading states ---------- */
+  .empty-state {
+    @apply flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-14 text-center;
+  }
+
+  .empty-state-icon {
+    @apply mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-slate-300 shadow-sm;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-slate-200/70;
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    animation: shimmer 1.6s infinite;
+  }
+
+  @keyframes shimmer {
+    100% { transform: translateX(100%); }
+  }
+
+  /* ---------- Dialogs ---------- */
+  .modal-overlay {
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[3px];
+  }
+
+  .modal-panel {
+    @apply w-full rounded-3xl border border-slate-200/60 bg-white shadow-pop;
+    animation: modal-in 0.18s ease-out;
+  }
+
+  /* Bespoke dialogs migrated to .modal-overlay get the same entrance motion
+     without needing the full .modal-panel surface treatment. */
+  .modal-overlay > * {
+    animation: modal-in 0.18s ease-out;
+  }
+
+  @keyframes modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }
 

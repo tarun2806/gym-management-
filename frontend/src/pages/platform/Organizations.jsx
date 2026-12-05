@@ -48,7 +48,7 @@ export default function Organizations() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Organizations</h1>
+        <h1 className="page-title">Organizations</h1>
         <div className="flex gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or slug…"
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
@@ -89,11 +89,11 @@ export default function Organizations() {
       )}
 
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDetail(null)}>
+        <div className="modal-overlay" onClick={() => setDetail(null)}>
           <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="text-xl font-extrabold">{detail.name}</h2>
+                <h2 className="text-xl font-bold">{detail.name}</h2>
                 <p className="text-sm text-slate-500">{detail.slug} · created {detail.created_at?.slice(0, 10)}</p>
               </div>
               <button onClick={() => setDetail(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">✕</button>
@@ -138,7 +138,7 @@ export default function Organizations() {
 
 const Section = ({ title, children }) => (
   <div className="mt-5">
-    <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-400">{title}</h3>
+    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">{title}</h3>
     <div className="mt-2 space-y-1">{children}</div>
   </div>
 );

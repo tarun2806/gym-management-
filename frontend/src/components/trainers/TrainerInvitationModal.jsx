@@ -100,7 +100,7 @@ const TrainerInvitationModal = ({ trainer, invite, scope, onClose, onChanged }) 
   const statusLabel = invite ? inviteStatus(invite) : "None";
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+    <div className="modal-overlay">
       <Card className="max-w-md w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="flex items-start justify-between p-6 pb-4 border-b border-slate-100">
           <div className="min-w-0">

@@ -148,7 +148,7 @@ const PlanEditorModal = ({ plan, scope, onClose, onSaved }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 text-slate-900">
+    <div className="modal-overlay">
       <Card className="w-full max-w-3xl bg-white rounded-3xl border-0 shadow-3xl relative max-h-[90vh] overflow-y-auto">
         <button onClick={onClose} className="absolute top-6 right-6 z-10 p-3 hover:bg-slate-100 rounded-2xl transition-colors" aria-label="Close">
           <X className="h-5 w-5 text-slate-400" />

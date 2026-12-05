@@ -10,13 +10,14 @@ export default {
     extend: {
       colors: {
         brand: {
-          50: "#f0fdfa",
-          100: "#ccfbf1",
-          500: "#14b8a6",
-          600: "#0d9488",
-          700: "#0f766e",
-          800: "#115e59",
-          900: "#134e4a",
+          50: "#eef2ff",
+          100: "#e0e7ff",
+          200: "#c7d2fe",
+          500: "#6366f1",
+          600: "#4f46e5",
+          700: "#4338ca",
+          800: "#3730a3",
+          900: "#312e81",
         },
         ink: {
           900: "#0b1220",
@@ -33,9 +34,10 @@ export default {
         "4xl": "2rem",
       },
       boxShadow: {
-        card: "0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -12px rgb(15 23 42 / 0.12)",
+        card: "0 1px 2px rgb(15 23 42 / 0.05), 0 4px 16px -8px rgb(15 23 42 / 0.10)",
         "card-hover": "0 12px 32px -16px rgb(15 23 42 / 0.18)",
-        "glow-brand": "0 14px 36px -14px rgb(13 148 136 / 0.45)",
+        "glow-brand": "0 10px 28px -12px rgb(79 70 229 / 0.45)",
+        pop: "0 24px 48px -16px rgb(15 23 42 / 0.22)",
       },
       backgroundImage: {
         "grid-faint": "linear-gradient(to right, rgb(148 163 184 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / 0.06) 1px, transparent 1px)",

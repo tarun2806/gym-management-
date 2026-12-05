@@ -136,8 +136,8 @@ const Equipment = () => {
   return <div className="space-y-10 pb-20 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Equipment</h1>
-          <p className="text-slate-500 font-medium mt-1 text-sm sm:text-base">Inventory and maintenance.</p>
+          <h1 className="page-title">Equipment</h1>
+          <p className="page-subtitle text-sm sm:text-base">Inventory and maintenance.</p>
         </div>
         <div className="flex gap-4">
           <Button variant="outline" className="rounded-xl px-4 h-11 text-[10px]" icon={History}>Logs</Button>
@@ -173,7 +173,7 @@ const Equipment = () => {
           <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest">Loading equipment...</p>
         </div> : filteredEquipment.length === 0 ? <Card className="rounded-3xl border-slate-100 p-20 text-center shadow-xl shadow-slate-200/40 bg-white">
           <Wrench className="h-12 w-12 text-slate-100 mx-auto mb-6" />
-          <h3 className="text-xl font-black text-slate-900">No Equipment Found</h3>
+          <h3 className="text-xl font-bold text-slate-900">No Equipment Found</h3>
           <p className="text-slate-400 mt-2 font-medium text-sm">No items match your current search or filter.</p>
         </Card> : <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
           {filteredEquipment.map((item) => {
@@ -200,12 +200,12 @@ const Equipment = () => {
 
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
-                      <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${getStatusStyle(item.status)}`}>
+                      <span className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${getStatusStyle(item.status)}`}>
                         {item.status}
                       </span>
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{item.type}</span>
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{item.type}</span>
                     </div>
-                    <h3 className="text-xl font-black text-slate-900 tracking-tight leading-tight">{item.name}</h3>
+                    <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-tight">{item.name}</h3>
                     <div className="flex items-center text-slate-400 text-xs font-bold">
                       <MapPin className="h-3 w-3 mr-2 text-slate-300" />
                       {item.location || "Central Area"}
@@ -214,8 +214,8 @@ const Equipment = () => {
 
                   <div className="mt-8 p-4 bg-slate-50 rounded-2xl group-hover:bg-indigo-50/50 transition-colors">
                     <div className="flex justify-between items-center mb-3">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Status</span>
-                      <div className={`flex items-center text-[9px] font-black ${maint.color} uppercase tracking-widest`}>
+                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Status</span>
+                      <div className={`flex items-center text-[9px] font-bold ${maint.color} uppercase tracking-widest`}>
                         <MaintIcon className="h-3 w-3 mr-1" />
                         {maint.label}
                       </div>
@@ -227,7 +227,7 @@ const Equipment = () => {
 
                   <div className="mt-6 flex items-center justify-between">
                     <div>
-                      <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest block">Brand</span>
+                      <span className="text-[9px] font-bold text-slate-300 uppercase tracking-widest block">Brand</span>
                       <span className="text-xs font-bold text-slate-900">{item.brand} {item.model}</span>
                     </div>
                     <div className="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400">
@@ -242,18 +242,18 @@ const Equipment = () => {
       {
     /* Add Modal */
   }
-      {showAddModal && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
+      {showAddModal && <div className="modal-overlay">
           <Card className="w-full max-w-2xl bg-white rounded-3xl border-0 shadow-3xl p-10 relative">
             <button onClick={() => setShowAddModal(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors">
               <X className="h-6 w-6 text-slate-400" />
             </button>
-            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Add Equipment</h3>
+            <h3 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Add Equipment</h3>
             <p className="text-slate-500 font-medium mb-10 text-sm">Register a new piece of hardware.</p>
 
             <form onSubmit={handleAddEquipment} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Name</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Name</label>
                   <input
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
     placeholder="Treadmill X1"
@@ -263,7 +263,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Type</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Type</label>
                   <select
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
     value={newEquipment.type}
@@ -276,7 +276,7 @@ const Equipment = () => {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Brand</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Brand</label>
                   <input
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
     placeholder="Technogym"
@@ -285,7 +285,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Location</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Location</label>
                   <input
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
     placeholder="Area A"
@@ -294,7 +294,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Purchase Date</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Purchase Date</label>
                   <input
     type="date"
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
@@ -303,7 +303,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Status</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Status</label>
                   <select
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
     value={newEquipment.status}
@@ -315,7 +315,7 @@ const Equipment = () => {
                   </select>
                 </div>
               </div>
-              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]" loading={submitLoading}>Save Equipment</Button>
+              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px]" loading={submitLoading}>Save Equipment</Button>
             </form>
           </Card>
         </div>}
@@ -323,18 +323,18 @@ const Equipment = () => {
       {
     /* View Modal */
   }
-      {showViewModal && selectedItem && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
+      {showViewModal && selectedItem && <div className="modal-overlay">
           <Card className="w-full max-w-lg bg-white rounded-3xl border-0 shadow-3xl p-10 relative">
             <button onClick={() => setShowViewModal(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors">
               <X className="h-6 w-6 text-slate-400" />
             </button>
             <div className="flex items-center gap-6 mb-10">
-              <div className="h-16 w-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-2xl font-black">
+              <div className="h-16 w-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-2xl font-bold">
                 <Wrench className="h-8 w-8 text-indigo-400" />
               </div>
               <div>
-                <h3 className="text-2xl font-black text-slate-900 tracking-tight">{selectedItem.name}</h3>
-                <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border mt-2 inline-block ${getStatusStyle(selectedItem.status)}`}>
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{selectedItem.name}</h3>
+                <span className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border mt-2 inline-block ${getStatusStyle(selectedItem.status)}`}>
                   {selectedItem.status}
                 </span>
               </div>
@@ -342,23 +342,23 @@ const Equipment = () => {
 
             <div className="grid grid-cols-2 gap-4 mb-10">
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Brand</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Brand</p>
                 <p className="font-bold text-sm text-slate-900">{selectedItem.brand || "N/A"}</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Model</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Model</p>
                 <p className="font-bold text-sm text-slate-900">{selectedItem.model || "N/A"}</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Type</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Type</p>
                 <p className="font-bold text-sm text-slate-900">{selectedItem.type}</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Location</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Location</p>
                 <p className="font-bold text-sm text-slate-900">{selectedItem.location}</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 col-span-2">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Notes</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Notes</p>
                 <p className="font-bold text-xs text-slate-900">{selectedItem.notes || "No extra notes recorded."}</p>
               </div>
             </div>
@@ -370,18 +370,18 @@ const Equipment = () => {
       {
     /* Edit Modal */
   }
-      {showEditModal && selectedItem && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
+      {showEditModal && selectedItem && <div className="modal-overlay">
           <Card className="w-full max-w-2xl bg-white rounded-3xl border-0 shadow-3xl p-10 relative">
             <button onClick={() => setShowEditModal(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors">
               <X className="h-6 w-6 text-slate-400" />
             </button>
-            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Edit Equipment</h3>
+            <h3 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Edit Equipment</h3>
             <p className="text-slate-500 font-medium mb-10 text-sm">Update hardware details.</p>
 
             <form onSubmit={handleUpdateEquipment} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Name</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Name</label>
                   <input
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
     value={selectedItem.name}
@@ -390,7 +390,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Status</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Status</label>
                   <select
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
     value={selectedItem.status}
@@ -402,7 +402,7 @@ const Equipment = () => {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Location</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Location</label>
                   <input
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all text-slate-900"
     value={selectedItem.location}
@@ -410,7 +410,7 @@ const Equipment = () => {
   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Condition</label>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Condition</label>
                   <select
     className="w-full px-5 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm focus:ring-4 focus:ring-indigo-50 transition-all appearance-none cursor-pointer text-slate-900"
     value={selectedItem.condition}
@@ -423,7 +423,7 @@ const Equipment = () => {
                   </select>
                 </div>
               </div>
-              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]" loading={submitLoading}>Update Equipment</Button>
+              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px]" loading={submitLoading}>Update Equipment</Button>
             </form>
           </Card>
         </div>}

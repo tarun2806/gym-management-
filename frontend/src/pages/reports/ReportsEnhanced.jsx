@@ -141,10 +141,10 @@ const Reports = () => {
       </div>;
   }
   const statCards = [
-    { label: "Total Members", value: metrics.totalMembers, icon: Users, color: "bg-blue-50 text-blue-600" },
+    { label: "Total Members", value: metrics.totalMembers, icon: Users, color: "bg-brand-50 text-brand-600" },
     { label: "Active Members", value: metrics.activeMembers, icon: Activity, color: "bg-emerald-50 text-emerald-600" },
     { label: "New Registrations", value: metrics.newRegistrations, icon: Calendar, color: "bg-indigo-50 text-indigo-600" },
-    { label: "Total Revenue", value: `$${metrics.totalRevenue.toFixed(2)}`, icon: DollarSign, color: "bg-green-50 text-green-600" },
+    { label: "Total Revenue", value: `$${metrics.totalRevenue.toFixed(2)}`, icon: DollarSign, color: "bg-emerald-50 text-emerald-600" },
     { label: "Outstanding Balance", value: `$${metrics.outstandingBalance.toFixed(2)}`, icon: TrendingUp, color: "bg-amber-50 text-amber-600" },
     { label: "Total Expenses", value: `$${metrics.totalExpenses.toFixed(2)}`, icon: BarChart3, color: "bg-rose-50 text-rose-600" },
     { label: "Net Profit", value: `$${metrics.netProfit.toFixed(2)}`, icon: DollarSign, color: metrics.netProfit >= 0 ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600" },
@@ -153,8 +153,8 @@ const Reports = () => {
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Reports & Analytics</h1>
-          <p className="text-slate-500 mt-1 text-sm sm:text-base">Business insights for {currentOrganization.name}.</p>
+          <h1 className="page-title">Reports & Analytics</h1>
+          <p className="page-subtitle">Business insights for {currentOrganization.name}.</p>
         </div>
         <div className="flex items-center gap-3">
           <select
@@ -179,13 +179,13 @@ const Reports = () => {
               </div>
             </div>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{stat.label}</p>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">{stat.value}</h3>
+            <h3 className="text-2xl font-bold text-slate-900 mt-1">{stat.value}</h3>
           </Card>)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="rounded-2xl border-0 shadow-lg bg-white p-6">
-          <h3 className="text-lg font-black text-slate-900 mb-4">Membership Overview</h3>
+          <h3 className="text-lg font-bold text-slate-900 mb-4">Membership Overview</h3>
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Total Members</span>
@@ -207,7 +207,7 @@ const Reports = () => {
         </Card>
 
         <Card className="rounded-2xl border-0 shadow-lg bg-white p-6">
-          <h3 className="text-lg font-black text-slate-900 mb-4">Financial Summary</h3>
+          <h3 className="text-lg font-bold text-slate-900 mb-4">Financial Summary</h3>
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Total Revenue</span>
@@ -236,23 +236,23 @@ const Reports = () => {
       </div>
 
       <Card className="rounded-2xl border-0 shadow-lg bg-white p-6">
-        <h3 className="text-lg font-black text-slate-900 mb-4">Key Insights</h3>
+        <h3 className="text-lg font-bold text-slate-900 mb-4">Key Insights</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-4 bg-slate-50 rounded-xl">
             <p className="text-slate-500 text-sm">Member Activity</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{metrics.attendanceRate.toFixed(1)}%</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1">{metrics.attendanceRate.toFixed(1)}%</p>
             <p className="text-xs text-slate-400 mt-1">Attendance rate</p>
           </div>
           <div className="p-4 bg-slate-50 rounded-xl">
             <p className="text-slate-500 text-sm">Revenue Growth</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">
+            <p className="text-2xl font-bold text-slate-900 mt-1">
               {metrics.totalRevenue > 0 ? "+" : ""}{(metrics.totalRevenue / (metrics.totalRevenue + 1) * 100).toFixed(1)}%
             </p>
             <p className="text-xs text-slate-400 mt-1">vs previous period</p>
           </div>
           <div className="p-4 bg-slate-50 rounded-xl">
             <p className="text-slate-500 text-sm">Active Rate</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">
+            <p className="text-2xl font-bold text-slate-900 mt-1">
               {metrics.totalMembers > 0 ? (metrics.activeMembers / metrics.totalMembers * 100).toFixed(1) : 0}%
             </p>
             <p className="text-xs text-slate-400 mt-1">Members active</p>

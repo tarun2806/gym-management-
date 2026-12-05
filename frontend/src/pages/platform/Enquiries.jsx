@@ -19,7 +19,7 @@ const TERMINAL = new Set(["CONVERTED", "NOT_INTERESTED", "CLOSED"]);
 
 const badge = (s) => {
   const cls =
-    s === "NEW" ? "bg-blue-100 text-blue-700"
+    s === "NEW" ? "bg-brand-100 text-brand-700"
     : s === "INTERESTED" ? "bg-amber-100 text-amber-700"
     : s === "CONVERTED" ? "bg-emerald-100 text-emerald-700"
     : TERMINAL.has(s) ? "bg-slate-200 text-slate-500"
@@ -150,8 +150,8 @@ export default function Enquiries() {
     <div>
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold">Contact Enquiries</h1>
-          <p className="mt-1 text-sm text-slate-500">Public enquiries submitted via the contact form.</p>
+          <h1 className="page-title">Contact Enquiries</h1>
+          <p className="page-subtitle">Public enquiries submitted via the contact form.</p>
         </div>
         <button onClick={() => { load(); loadStats(); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-50">
           Refresh
@@ -165,7 +165,7 @@ export default function Enquiries() {
             ["interested", "Interested"], ["converted", "Converted"], ["not_interested", "Not interested"], ["closed", "Closed"],
           ].map(([key, l]) => (
             <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 text-center">
-              <p className="text-xl font-extrabold">{stats[key] ?? 0}</p>
+              <p className="text-xl font-bold">{stats[key] ?? 0}</p>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{l}</p>
             </div>
           ))}
@@ -268,7 +268,7 @@ export default function Enquiries() {
       )}
 
       {(detail || detailLoading) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDetail(null)}>
+        <div className="modal-overlay" onClick={() => setDetail(null)}>
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
             {detailLoading || !detail ? (
               <p className="text-sm text-slate-500">Loading…</p>
@@ -276,7 +276,7 @@ export default function Enquiries() {
               <>
                 <div className="flex items-start justify-between">
                   <div>
-                    <h2 className="text-lg font-extrabold">{detail.full_name}</h2>
+                    <h2 className="text-lg font-bold">{detail.full_name}</h2>
                     <p className="text-sm text-slate-500">{detail.organization_name} · {detail.city} · {detail.branch_count} branch(es)</p>
                   </div>
                   {badge(detail.status)}

@@ -229,8 +229,8 @@ const WorkoutPlans = () => {
   }
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Workouts</h1>
-                    <p className="text-slate-500 mt-1 text-base">Workout plans for members.</p>
+                    <h1 className="page-title">Workouts</h1>
+                    <p className="page-subtitle">Workout plans for members.</p>
                 </div>
                 <div className="flex items-center gap-3">
                     <Button variant="outline" className="rounded-xl border-slate-200 px-4 h-10 text-sm" icon={ListFilter}>
@@ -252,7 +252,7 @@ const WorkoutPlans = () => {
                     <div className="h-16 w-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                         <Dumbbell className="h-8 w-8 text-slate-300" />
                     </div>
-                    <h3 className="text-xl font-black text-slate-900">No Plans Found</h3>
+                    <h3 className="text-xl font-bold text-slate-900">No Plans Found</h3>
                     <p className="text-slate-500 mt-1 text-sm">{canManage ? "Start by creating your first workout plan." : "No workout plans have been created yet."}</p>
                     {canManage && <Button variant="primary" className="mt-6 rounded-xl bg-slate-900 border-0 px-8 h-10 text-sm" icon={Plus} onClick={() => setShowCreateModal(true)}>
                             Add Plan
@@ -270,7 +270,7 @@ const WorkoutPlans = () => {
                                             <Trash2 className="h-4 w-4" />
                                         </button>}
                                 </div>
-                                <h3 className="text-xl font-black text-slate-900 mb-2 group-hover:text-indigo-600 transition-colors">{plan.name}</h3>
+                                <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-indigo-600 transition-colors">{plan.name}</h3>
                                 <p className="text-slate-500 text-xs font-medium mb-6 line-clamp-2 leading-relaxed">{plan.description || "No description provided."}</p>
 
                                 <div className="flex flex-wrap gap-2 mb-6">
@@ -320,7 +320,7 @@ const WorkoutPlans = () => {
             {
     /* Create Modal */
   }
-            {showCreateModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+            {showCreateModal && <div className="modal-overlay">
                     <Card className="max-w-md w-full p-8 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200 relative">
                         <button onClick={() => setShowCreateModal(false)} className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-900 transition-colors">
                             <X className="h-5 w-5" />
@@ -437,7 +437,7 @@ const WorkoutPlans = () => {
             {
     /* Detail/Exercises Modal */
   }
-            {showDetailModal && selectedPlan && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+            {showDetailModal && selectedPlan && <div className="modal-overlay">
                     <Card className="max-w-4xl w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in slide-in-from-bottom-8 duration-500">
                         <div className="flex flex-col md:flex-row h-full max-h-[85vh]">
                             {
@@ -450,7 +450,7 @@ const WorkoutPlans = () => {
                                     </div>
                                     <button onClick={() => setShowDetailModal(false)} className="p-2 md:hidden"><X /></button>
                                 </div>
-                                <h2 className="text-xl font-black text-slate-900 leading-tight">{selectedPlan.name}</h2>
+                                <h2 className="text-xl font-bold text-slate-900 leading-tight">{selectedPlan.name}</h2>
                                 <p className="text-slate-400 font-medium mt-2 text-xs leading-relaxed">{selectedPlan.description}</p>
 
                                 <div className="mt-8 space-y-6">
@@ -458,7 +458,7 @@ const WorkoutPlans = () => {
     /* Programme metadata */
   }
                                     <div className="p-5 bg-white rounded-2xl border border-slate-100 shadow-sm">
-                                        <h4 className="text-[9px] font-black text-slate-300 uppercase tracking-widest mb-4 flex items-center">
+                                        <h4 className="text-[9px] font-bold text-slate-300 uppercase tracking-widest mb-4 flex items-center">
                                             <Target className="h-3 w-3 mr-1.5 text-indigo-500" />
                                             Programme
                                         </h4>
@@ -483,7 +483,7 @@ const WorkoutPlans = () => {
                                         <div className="mt-4 pt-4 border-t border-slate-50">
                                             <div className="flex items-center justify-between mb-1.5">
                                                 <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Adherence (28d)</span>
-                                                <span className="text-[10px] font-black text-slate-900">{detailStats ? detailStats.adherencePct : 0}%</span>
+                                                <span className="text-[10px] font-bold text-slate-900">{detailStats ? detailStats.adherencePct : 0}%</span>
                                             </div>
                                             <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                                 <div className="h-full bg-indigo-500 transition-all" style={{ width: `${detailStats?.adherencePct ?? 0}%` }} />
@@ -498,7 +498,7 @@ const WorkoutPlans = () => {
     /* Assignment */
   }
                                     {canManage && <div className="p-5 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-4">
-                                            <h4 className="text-[9px] font-black text-slate-300 uppercase tracking-widest flex items-center">
+                                            <h4 className="text-[9px] font-bold text-slate-300 uppercase tracking-widest flex items-center">
                                                 <UserCheck className="h-3 w-3 mr-1.5 text-indigo-500" />
                                                 Assignment
                                             </h4>
@@ -533,7 +533,7 @@ const WorkoutPlans = () => {
     /* Add exercise */
   }
                                     {canManage && <div className="p-5 bg-white rounded-2xl border border-slate-100 shadow-sm">
-                                            <h4 className="text-[9px] font-black text-slate-300 uppercase tracking-widest mb-4 flex items-center">
+                                            <h4 className="text-[9px] font-bold text-slate-300 uppercase tracking-widest mb-4 flex items-center">
                                                 <Plus className="h-3 w-3 mr-1.5 text-indigo-500" />
                                                 Add Exercise
                                             </h4>
@@ -585,7 +585,7 @@ const WorkoutPlans = () => {
                             <div className="flex-1 p-8 md:p-10 bg-white overflow-y-auto">
                                 <div className="flex justify-between items-center mb-8">
                                     <div>
-                                        <h3 className="text-lg font-black text-slate-900">Exercises</h3>
+                                        <h3 className="text-lg font-bold text-slate-900">Exercises</h3>
                                         <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-widest">Plan Sequence</p>
                                     </div>
                                     <button onClick={() => setShowDetailModal(false)} className="hidden md:block p-2 bg-slate-50 text-slate-400 hover:text-slate-900 rounded-xl transition-all">
@@ -598,7 +598,7 @@ const WorkoutPlans = () => {
                                             <Play className="h-8 w-8 text-slate-200 mx-auto mb-3" />
                                             <p className="text-slate-400 font-bold text-sm">No exercises yet.</p>
                                         </div> : selectedPlan.exercises.map((ex, idx) => <div key={ex.id || idx} className="group p-4 bg-slate-50 hover:bg-white hover:shadow-lg rounded-2xl border border-transparent hover:border-indigo-50 transition-all items-center flex gap-4">
-                                                <div className="h-8 w-8 bg-white rounded-lg flex items-center justify-center font-black text-indigo-600 shadow-sm text-xs">
+                                                <div className="h-8 w-8 bg-white rounded-lg flex items-center justify-center font-bold text-indigo-600 shadow-sm text-xs">
                                                     {idx + 1}
                                                 </div>
                                                 <div className="flex-1">
@@ -623,10 +623,10 @@ const WorkoutPlans = () => {
                                 <div className="mt-10">
                                     <div className="flex justify-between items-center mb-4">
                                         <div>
-                                            <h3 className="text-lg font-black text-slate-900">Completion history</h3>
+                                            <h3 className="text-lg font-bold text-slate-900">Completion history</h3>
                                             <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-widest">Logged sessions</p>
                                         </div>
-                                        <span className="text-[10px] font-black text-slate-900 bg-slate-50 px-3 py-1.5 rounded-lg uppercase tracking-widest">
+                                        <span className="text-[10px] font-bold text-slate-900 bg-slate-50 px-3 py-1.5 rounded-lg uppercase tracking-widest">
                                             {detailStats?.total ?? 0} total
                                         </span>
                                     </div>

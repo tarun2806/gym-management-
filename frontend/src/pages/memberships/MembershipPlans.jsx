@@ -110,8 +110,8 @@ const MembershipPlans = () => {
     <div className="space-y-10 pb-20 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Membership Plans</h1>
-          <p className="text-slate-500 font-medium mt-1">Manage gym membership tiers, pricing and offers.</p>
+          <h1 className="page-title">Membership Plans</h1>
+          <p className="page-subtitle">Manage gym membership tiers, pricing and offers.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" className="rounded-xl px-6 h-12" icon={Download} onClick={() => setShowTemplates(true)}>Template Library</Button>
@@ -124,7 +124,7 @@ const MembershipPlans = () => {
           <div className="h-16 w-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
             <Crown className="h-8 w-8 text-slate-300" />
           </div>
-          <h3 className="text-2xl font-black text-slate-900">No plans yet</h3>
+          <h3 className="text-2xl font-bold text-slate-900">No plans yet</h3>
           <p className="text-slate-500 mt-2 text-sm max-w-md mx-auto font-medium">
             Import standard membership templates to get started, or create a fully custom plan.
           </p>
@@ -140,7 +140,7 @@ const MembershipPlans = () => {
               <button
                 key={f}
                 onClick={() => setStatusFilter(f)}
-                className={`h-10 px-5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${statusFilter === f ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
+                className={`h-10 px-5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all ${statusFilter === f ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
               >
                 {f}
               </button>
@@ -149,7 +149,7 @@ const MembershipPlans = () => {
 
           {filteredPlans.length === 0 ? (
             <Card className="rounded-3xl border-slate-100 p-16 text-center bg-white">
-              <h3 className="text-xl font-black text-slate-900">No {statusFilter} plans</h3>
+              <h3 className="text-xl font-bold text-slate-900">No {statusFilter} plans</h3>
               <p className="text-slate-400 mt-2 text-sm font-medium">Try a different status filter.</p>
             </Card>
           ) : (
@@ -179,12 +179,12 @@ const MembershipPlans = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
-                        <h3 className="text-xl font-black text-slate-900">{plan.name}</h3>
+                        <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
                         {plan.is_featured && <Star className="h-4 w-4 fill-amber-400 text-amber-400" />}
-                        <span className={`px-2 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest ${STATUS_BADGES[status] || STATUS_BADGES.active}`}>
+                        <span className={`px-2 py-0.5 rounded-full border text-[8px] font-bold uppercase tracking-widest ${STATUS_BADGES[status] || STATUS_BADGES.active}`}>
                           {status}
                         </span>
-                        {plan.source_template_id && <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-500 border border-indigo-100 text-[8px] font-black uppercase tracking-widest">Template</span>}
+                        {plan.source_template_id && <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-500 border border-indigo-100 text-[8px] font-bold uppercase tracking-widest">Template</span>}
                       </div>
                       {plan.short_description && <p className="text-xs text-slate-500 font-medium mb-2 line-clamp-2">{plan.short_description}</p>}
                       <PlanPrice plan={plan} />
@@ -209,12 +209,12 @@ const MembershipPlans = () => {
                       )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         {Number(plan.member_capacity) > 1 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-indigo-600">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-indigo-600">
                             <Users className="h-3 w-3" /> {plan.member_capacity} members
                           </span>
                         )}
                         {plan.access_type && plan.access_type !== "full" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                             {plan.access_type === "off_peak" ? "Off-peak" : "Restricted"}
                             {plan.visit_limit ? ` · ${plan.visit_limit} visits` : ""}
                           </span>

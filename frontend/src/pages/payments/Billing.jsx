@@ -138,7 +138,7 @@ const Billing = () => {
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Billing & Invoices</h1>
+        <h1 className="page-title">Billing & Invoices</h1>
         <Button variant="primary" icon={Plus} onClick={() => setShowInvoiceModal(true)}>Create Invoice</Button>
       </div>
 
@@ -153,7 +153,7 @@ const Billing = () => {
             </div>
             <div className="flex items-center gap-4">
               <span className="font-bold">${invoice.total.toFixed(2)}</span>
-              <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${invoice.status === "paid" ? "bg-emerald-50 text-emerald-700" : invoice.status === "overdue" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
+              <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${invoice.status === "paid" ? "bg-emerald-50 text-emerald-700" : invoice.status === "overdue" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
                 {invoice.status}
               </span>
               {invoice.status !== "paid" && <Button variant="primary" size="sm" onClick={() => handleMarkPaid(invoice)} icon={CheckCircle}>Mark Paid</Button>}
@@ -161,7 +161,7 @@ const Billing = () => {
           </Card>)}
       </div>
 
-      {showInvoiceModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showInvoiceModal && <div className="modal-overlay">
           <Card className="max-w-2xl w-full p-6 rounded-2xl bg-white max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Create Invoice</h2>

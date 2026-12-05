@@ -313,8 +313,8 @@ const Admin = () => {
     const styles = {
       "org_owner": "bg-indigo-100 text-indigo-700 border-indigo-200",
       "owner": "bg-indigo-100 text-indigo-700 border-indigo-200",
-      "org_admin": "bg-blue-100 text-blue-700 border-blue-200",
-      "admin": "bg-blue-100 text-blue-700 border-blue-200",
+      "org_admin": "bg-brand-100 text-brand-700 border-brand-200",
+      "admin": "bg-brand-100 text-brand-700 border-brand-200",
       "branch_manager": "bg-emerald-100 text-emerald-700 border-emerald-200",
       "manager": "bg-emerald-100 text-emerald-700 border-emerald-200",
       "staff": "bg-amber-100 text-amber-700 border-amber-200",
@@ -407,16 +407,16 @@ const Admin = () => {
                 <stat.icon className="h-5 w-5" />
               </div>
             </div>
-            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
-            <h3 className="text-2xl font-black text-slate-900 tracking-tight">{stat.val}</h3>
+            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">{stat.label}</p>
+            <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{stat.val}</h3>
           </Card>)}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <Card className="lg:col-span-2 rounded-[32px] border-0 bg-white shadow-xl shadow-slate-200/40 p-6 sm:p-10">
+        <Card className="lg:col-span-2 rounded-3xl border-0 bg-white shadow-xl shadow-slate-200/40 p-6 sm:p-10">
           <div className="flex items-center justify-between mb-8">
             <div>
-              <h3 className="text-2xl font-black text-slate-900 tracking-tight">Recent Administrative Actions</h3>
+              <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Recent Administrative Actions</h3>
               <p className="text-slate-400 font-medium mt-1 text-sm leading-relaxed">Audit trail of privileged operations.</p>
             </div>
             <Button variant="outline" className="rounded-xl px-4 h-10 text-[10px]" icon={HistoryIcon} onClick={() => setActiveTab("logs")}>Audit Logs</Button>
@@ -435,12 +435,12 @@ const Admin = () => {
           </div>
         </Card>
 
-        <Card className="rounded-[32px] border-0 bg-slate-900 text-white p-6 sm:p-10 relative overflow-hidden">
+        <Card className="rounded-3xl border-0 bg-slate-900 text-white p-6 sm:p-10 relative overflow-hidden">
           <div className="absolute top-0 right-0 p-8 opacity-10">
             <Database className="h-32 w-32" />
           </div>
           <div className="relative z-10">
-            <h3 className="text-xl font-black mb-3 flex items-center gap-3">
+            <h3 className="text-xl font-bold mb-3 flex items-center gap-3">
               <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Admin Tools
             </h3>
             <p className="text-slate-400 font-medium mb-8 leading-relaxed text-sm">Privileged actions and system control.</p>
@@ -470,17 +470,17 @@ const Admin = () => {
   };
   const renderGym = () => <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">Gym Configuration</h2>
-        <p className="text-slate-500 font-medium mt-1 text-sm">Gym-wide facility details and app defaults. This is system administration, not personal settings.</p>
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Gym Configuration</h2>
+        <p className="page-subtitle text-sm">Gym-wide facility details and app defaults. This is system administration, not personal settings.</p>
       </div>
 
       <form onSubmit={handleSaveGym} className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white p-8 space-y-6">
+        <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white p-8 space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-50 pb-4">
             <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center">
               <Building2 className="h-5 w-5" />
             </div>
-            <h3 className="text-lg font-black text-slate-900 tracking-tight">Facility</h3>
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight">Facility</h3>
           </div>
           <div className="space-y-2">
             <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Gym Name</label>
@@ -523,12 +523,12 @@ const Admin = () => {
           </div>
         </Card>
 
-        <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white p-8 space-y-6">
+        <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white p-8 space-y-6">
           <div className="flex items-center gap-3 border-b border-slate-50 pb-4">
             <div className="h-10 w-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h3 className="text-lg font-black text-slate-900 tracking-tight">App Defaults</h3>
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight">App Defaults</h3>
           </div>
           <div className="space-y-2">
             <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">Language</label>
@@ -554,15 +554,15 @@ const Admin = () => {
               <option>YYYY-MM-DD</option>
             </select>
           </div>
-          <Button type="submit" variant="primary" loading={gymSaving} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] mt-4">Save Gym Configuration</Button>
+          <Button type="submit" variant="primary" loading={gymSaving} className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px] mt-4">Save Gym Configuration</Button>
         </Card>
       </form>
     </div>;
   const renderUserManagement = () => <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">User List</h2>
-          <p className="text-slate-500 font-medium mt-1 text-sm">Manage user roles and permissions.</p>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">User List</h2>
+          <p className="page-subtitle text-sm">Manage user roles and permissions.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative group">
@@ -579,33 +579,33 @@ const Admin = () => {
         </div>
       </div>
 
-      <Card className="rounded-[32px] border-0 shadow-2xl shadow-slate-200/40 bg-white overflow-hidden">
+      <Card className="rounded-3xl border-0 shadow-2xl shadow-slate-200/40 bg-white overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100/50">
-                <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Administrator</th>
-                <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Access Role</th>
-                <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                <th className="px-8 py-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Administrator</th>
+                <th className="px-8 py-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Access Role</th>
+                <th className="px-8 py-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {filteredUsers.map((u) => <tr key={u.id} className="group hover:bg-slate-50/50 transition-colors">
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-900 font-black text-lg shadow-sm border border-white">
+                      <div className="h-12 w-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-900 font-bold text-lg shadow-sm border border-white">
                         {u.username[0]}
                       </div>
                       <div>
-                        <p className="font-black text-slate-900 tracking-tight">{u.username}</p>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1 mt-0.5">
+                        <p className="font-bold text-slate-900 tracking-tight">{u.username}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mt-0.5">
                           <Mail className="h-3 w-3" /> {u.email || ""}
                         </p>
                       </div>
                     </div>
                   </td>
                   <td className="px-8 py-6">
-                    <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border shadow-sm ${getRoleStyle(u.role || "member")}`}>
+                    <span className={`px-4 py-1.5 rounded-full text-[9px] font-bold uppercase tracking-widest border shadow-sm ${getRoleStyle(u.role || "member")}`}>
                       {u.role || "member"}
                     </span>
                   </td>
@@ -646,12 +646,12 @@ const Admin = () => {
       return "Pending";
     };
     const statusClass = (s) => s === "Pending" ? "bg-amber-100 text-amber-700"
-      : s === "Accepted" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500";
+      : s === "Accepted" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500";
     return <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">Staff Invitations</h2>
-          <p className="text-slate-500 font-medium mt-1 text-sm">Invite trainers, staff and branch managers by email or copyable link.</p>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Staff Invitations</h2>
+          <p className="page-subtitle text-sm">Invite trainers, staff and branch managers by email or copyable link.</p>
         </div>
         <Button variant="outline" className="rounded-xl px-4 h-11" icon={RefreshCw} onClick={fetchInvitations}>Refresh</Button>
       </div>
@@ -659,14 +659,14 @@ const Admin = () => {
       {inviteError && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{inviteError}</div>}
 
       {issuedInvite && <Card className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6 space-y-3">
-        <p className="text-xs font-black text-indigo-700 uppercase tracking-widest">Invitation created — share this link</p>
+        <p className="text-xs font-bold text-indigo-700 uppercase tracking-widest">Invitation created — share this link</p>
         <p className="text-xs font-mono text-slate-800 break-all select-all bg-white rounded-xl px-4 py-3 border border-indigo-100">{issuedInvite.invite_link || issuedInvite.token}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" className="rounded-xl px-4 h-10 text-[10px]" icon={Copy}
             onClick={() => navigator.clipboard.writeText(issuedInvite.invite_link || issuedInvite.token).then(() => showNotification("Invitation link copied", "success")).catch(() => {})}>
             Copy link
           </Button>
-          <span className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full ${issuedInvite.email_sent ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+          <span className={`text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full ${issuedInvite.email_sent ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
             {issuedInvite.email_sent ? "Email sent" : "Email not sent — share the link manually"}
           </span>
           <span className="text-[10px] font-bold text-slate-400">Expires {new Date(issuedInvite.expires_at).toLocaleDateString("en-IN")}</span>
@@ -674,7 +674,7 @@ const Admin = () => {
       </Card>}
 
       <Card className="rounded-2xl border-0 shadow-xl shadow-slate-200/40 bg-white p-6 sm:p-8">
-        <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-6">New invitation</h3>
+        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest mb-6">New invitation</h3>
         <form onSubmit={handleCreateInvite} className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <input type="email" required placeholder="invitee@email.com"
             className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none font-bold text-sm text-slate-900"
@@ -695,20 +695,20 @@ const Admin = () => {
         <p className="text-[10px] font-bold text-slate-400 mt-3 uppercase tracking-widest">Owner and admin roles cannot be invited here — backend enforces this.</p>
       </Card>
 
-      <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white overflow-hidden">
+      <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white overflow-hidden">
         <div className="px-8 py-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest">Invitations</h3>
+          <h3 className="text-sm font-bold text-slate-900 uppercase tracking-widest">Invitations</h3>
           <span className="text-[10px] font-bold text-slate-400">{invitations.length} account invite{invitations.length === 1 ? "" : "s"}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100/50">
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Email</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Role</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Expires</th>
-                <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                <th className="px-8 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Email</th>
+                <th className="px-8 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Role</th>
+                <th className="px-8 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</th>
+                <th className="px-8 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Expires</th>
+                <th className="px-8 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -717,8 +717,8 @@ const Admin = () => {
                 const s = statusOf(inv);
                 return <tr key={inv.id} className="hover:bg-slate-50/50">
                   <td className="px-8 py-4 text-sm font-bold text-slate-900">{inv.invite_email || "—"}</td>
-                  <td className="px-8 py-4"><span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-600 border border-indigo-100">{inv.invite_role}</span></td>
-                  <td className="px-8 py-4"><span className={`inline-flex px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${statusClass(s)}`}>{s}</span></td>
+                  <td className="px-8 py-4"><span className="px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest bg-indigo-50 text-indigo-600 border border-indigo-100">{inv.invite_role}</span></td>
+                  <td className="px-8 py-4"><span className={`inline-flex px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${statusClass(s)}`}>{s}</span></td>
                   <td className="px-8 py-4 text-xs text-slate-500">{new Date(inv.expires_at).toLocaleDateString("en-IN")}</td>
                   <td className="px-8 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
@@ -741,8 +741,8 @@ const Admin = () => {
   const renderLogs = () => <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">Audit Logs</h2>
-          <p className="text-slate-500 font-medium mt-1 text-sm">Review system events.</p>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Audit Logs</h2>
+          <p className="page-subtitle text-sm">Review system events.</p>
         </div>
         <Button variant="outline" className="rounded-xl px-4 h-11" icon={ActivityIcon} onClick={fetchLogs}>Refresh</Button>
       </div>
@@ -755,16 +755,16 @@ const Admin = () => {
               </div>
               <div>
                 <div className="flex items-center gap-3">
-                  <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${log.level === "error" ? "bg-rose-50 text-rose-600 border-rose-100" : log.level === "warning" ? "bg-amber-50 text-amber-600 border-amber-100" : "bg-indigo-50 text-indigo-600 border-indigo-100"}`}>
+                  <span className={`px-3 py-1 rounded-full text-[8px] font-bold uppercase tracking-widest border ${log.level === "error" ? "bg-rose-50 text-rose-600 border-rose-100" : log.level === "warning" ? "bg-amber-50 text-amber-600 border-amber-100" : "bg-indigo-50 text-indigo-600 border-indigo-100"}`}>
                     {log.level}
                   </span>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{new Date(log.created_at).toLocaleString("en-IN")}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{new Date(log.created_at).toLocaleString("en-IN")}</span>
                 </div>
-                <p className="text-sm font-black text-slate-900 mt-2 tracking-tight">{log.message}</p>
+                <p className="text-sm font-bold text-slate-900 mt-2 tracking-tight">{log.message}</p>
               </div>
             </div>
             <div className="mt-4 md:mt-0 px-6 py-2 bg-slate-50 rounded-xl">
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Operator</p>
+              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Operator</p>
               <p className="text-xs font-bold text-slate-900 mt-0.5">{log.user_name} • {log.action}</p>
             </div>
           </div>)}
@@ -772,7 +772,7 @@ const Admin = () => {
     </div>;
   if (loading) {
     return <div className="h-[80vh] flex flex-col items-center justify-center gap-6">
-        <div className="h-16 w-16 bg-slate-900 rounded-[28px] flex items-center justify-center animate-bounce shadow-2xl">
+        <div className="h-16 w-16 bg-slate-900 rounded-2xl flex items-center justify-center animate-bounce shadow-2xl">
           <ShieldCheck className="h-8 w-8 text-white animate-pulse" />
         </div>
       </div>;
@@ -781,19 +781,19 @@ const Admin = () => {
       <div className="max-w-[1400px] mx-auto relative z-10">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-16">
           <div className="flex items-center gap-6">
-            <div className="h-16 w-16 bg-slate-900 text-white rounded-[24px] flex items-center justify-center shadow-2xl relative group">
+            <div className="h-16 w-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center shadow-2xl relative group">
               <ShieldCheck className="h-8 w-8 transition-transform group-hover:scale-110" />
               <div className="absolute -top-1 -right-1 h-4 w-4 bg-emerald-500 rounded-full border-2 border-white animate-pulse" />
             </div>
             <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">Admin Portal</h1>
+              <h1 className="page-title">Admin Portal</h1>
               <p className="text-slate-500 font-medium italic mt-1 italic flex items-center gap-2">
                 System Control Center
               </p>
             </div>
           </div>
 
-          <div className="flex items-center p-2 bg-white/80 backdrop-blur-xl border border-white rounded-[28px] shadow-xl shadow-slate-200/50">
+          <div className="flex items-center p-2 bg-white/80 backdrop-blur-xl border border-white rounded-2xl shadow-xl shadow-slate-200/50">
             {[
     { id: "dashboard", icon: BarChart3, label: "Board" },
     { id: "users", icon: Users, label: "Users" },
@@ -803,7 +803,7 @@ const Admin = () => {
   ].map((tab) => <button
     key={tab.id}
     onClick={() => setActiveTab(tab.id)}
-    className={`flex items-center gap-3 px-8 py-4 rounded-[22px] transition-all duration-300 font-black text-[10px] uppercase tracking-widest ${activeTab === tab.id ? "bg-slate-900 text-white shadow-xl shadow-slate-900/20" : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"}`}
+    className={`flex items-center gap-3 px-8 py-4 rounded-[22px] transition-all duration-300 font-bold text-[10px] uppercase tracking-widest ${activeTab === tab.id ? "bg-slate-900 text-white shadow-xl shadow-slate-900/20" : "text-slate-400 hover:text-slate-600 hover:bg-slate-50"}`}
   >
                 <tab.icon className="h-4 w-4" /> {tab.label}
               </button>)}
@@ -821,17 +821,17 @@ const Admin = () => {
       {
     /* Modals */
   }
-      {isUserModalOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
-          <Card className="w-full max-w-lg bg-white rounded-[32px] border-0 shadow-3xl p-10 relative">
+      {isUserModalOpen && <div className="modal-overlay">
+          <Card className="w-full max-w-lg bg-white rounded-3xl border-0 shadow-3xl p-10 relative">
             <button onClick={() => setIsUserModalOpen(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors text-slate-900">
               <X className="h-6 w-6 text-slate-400" />
             </button>
-            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">New User</h3>
+            <h3 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">New User</h3>
             <p className="text-slate-500 font-medium mb-10 text-sm">Create a new system account.</p>
 
             <form onSubmit={handleCreateUser} className="space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Username</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Username</label>
                 <div className="relative">
                   <UserIcon className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -842,7 +842,7 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
                 <div className="relative">
                   <Mail className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -855,7 +855,7 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Temporary Password</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Temporary Password</label>
                 <div className="relative">
                   <Shield className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -870,7 +870,7 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Role</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Role</label>
                 <div className="relative">
                   <ShieldCheck className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <select
@@ -882,7 +882,7 @@ const Admin = () => {
                   </select>
                 </div>
               </div>
-              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]" loading={submitLoading}>Create User</Button>
+              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px]" loading={submitLoading}>Create User</Button>
             </form>
           </Card>
         </div>}
@@ -890,17 +890,17 @@ const Admin = () => {
       {
     /* Edit User Modal */
   }
-      {isEditUserModalOpen && selectedUser && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
-          <Card className="w-full max-w-lg bg-white rounded-[32px] border-0 shadow-3xl p-10 relative">
+      {isEditUserModalOpen && selectedUser && <div className="modal-overlay">
+          <Card className="w-full max-w-lg bg-white rounded-3xl border-0 shadow-3xl p-10 relative">
             <button onClick={() => setIsEditUserModalOpen(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors text-slate-900">
               <X className="h-6 w-6 text-slate-400" />
             </button>
-            <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">Edit User</h3>
+            <h3 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Edit User</h3>
             <p className="text-slate-500 font-medium mb-10 text-sm">Update account details.</p>
 
             <form onSubmit={handleUpdateUser} className="space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Username</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Username</label>
                 <div className="relative">
                   <UserIcon className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -911,7 +911,7 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
                 <div className="relative">
                   <Mail className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
@@ -922,7 +922,7 @@ const Admin = () => {
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Role</label>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Role</label>
                 <div className="relative">
                   <ShieldCheck className="absolute left-5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <select
@@ -934,7 +934,7 @@ const Admin = () => {
                   </select>
                 </div>
               </div>
-              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]" loading={submitLoading}>Update User</Button>
+              <Button type="submit" variant="primary" className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-[10px]" loading={submitLoading}>Update User</Button>
             </form>
           </Card>
         </div>}
@@ -942,18 +942,18 @@ const Admin = () => {
       {
     /* View User Modal */
   }
-      {isViewUserModalOpen && selectedUser && <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-slate-900/40 text-slate-900">
-          <Card className="w-full max-w-lg bg-white rounded-[32px] border-0 shadow-3xl p-10 relative animate-in zoom-in-95 duration-300">
+      {isViewUserModalOpen && selectedUser && <div className="modal-overlay">
+          <Card className="w-full max-w-lg bg-white rounded-3xl border-0 shadow-3xl p-10 relative animate-in zoom-in-95 duration-300">
             <button onClick={() => setIsViewUserModalOpen(false)} className="absolute top-8 right-8 p-3 hover:bg-slate-100 rounded-2xl transition-colors text-slate-900">
               <X className="h-6 w-6 text-slate-400" />
             </button>
             <div className="flex items-center gap-6 mb-10">
-              <div className="h-20 w-20 rounded-3xl bg-slate-900 text-white flex items-center justify-center text-3xl font-black">
+              <div className="h-20 w-20 rounded-3xl bg-slate-900 text-white flex items-center justify-center text-3xl font-bold">
                 {selectedUser.username[0]}
               </div>
               <div>
-                <h3 className="text-3xl font-black text-slate-900 tracking-tight">{selectedUser.username}</h3>
-                <span className={`px-4 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border mt-2 inline-block ${getRoleStyle(selectedUser.role || "member")}`}>
+                <h3 className="page-title">{selectedUser.username}</h3>
+                <span className={`px-4 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border mt-2 inline-block ${getRoleStyle(selectedUser.role || "member")}`}>
                   {selectedUser.role || "member"}
                 </span>
               </div>
@@ -961,15 +961,15 @@ const Admin = () => {
 
             <div className="grid grid-cols-1 gap-6 mb-10">
               <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Email</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Email</p>
                 <p className="font-bold text-slate-900">{selectedUser.email || "N/A"}</p>
               </div>
               <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">User ID</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">User ID</p>
                 <p className="font-bold text-slate-900">{selectedUser.id}</p>
               </div>
               <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Joined</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Joined</p>
                 <p className="font-bold text-slate-900">{new Date(selectedUser.created_at || Date.now()).toLocaleDateString("en-IN")}</p>
               </div>
             </div>
@@ -982,7 +982,7 @@ const Admin = () => {
     /* Notifications */
   }
       {notification && <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[200] animate-in slide-in-from-bottom-10">
-          <div className={`px-8 py-4 rounded-2xl shadow-2xl font-black text-xs uppercase tracking-widest border backdrop-blur-xl ${notification.type === "success" ? "bg-emerald-500/90 text-white border-emerald-400" : "bg-rose-500/90 text-white border-rose-400"}`}>
+          <div className={`px-8 py-4 rounded-2xl shadow-2xl font-bold text-xs uppercase tracking-widest border backdrop-blur-xl ${notification.type === "success" ? "bg-emerald-500/90 text-white border-emerald-400" : "bg-rose-500/90 text-white border-rose-400"}`}>
             {notification.message}
           </div>
         </div>}

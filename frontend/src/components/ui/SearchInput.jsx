@@ -8,26 +8,26 @@ const SearchInput = ({
   onFilterChange,
   className = ""
 }) => {
-  return <div className={`flex flex-col sm:flex-row gap-4 ${className}`}>
+  return <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
       <div className="flex-1">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
     type="text"
     placeholder={placeholder}
     value={value}
     onChange={(e) => onChange(e.target.value)}
-    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+    className="field-input pl-10"
   />
         </div>
       </div>
-      
-      {filters && onFilterChange && <div className="flex items-center space-x-2">
-          <Filter className="h-5 w-5 text-gray-400" />
+
+      {filters && onFilterChange && <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 shrink-0 text-slate-400" />
           <select
     value={selectedFilter}
     onChange={(e) => onFilterChange(e.target.value)}
-    className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+    className="field-input w-auto appearance-none pr-8"
   >
             {filters.map((filter) => <option key={filter.value} value={filter.value}>
                 {filter.label}

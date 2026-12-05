@@ -151,7 +151,7 @@ const Inventory = () => {
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Inventory</h1>
+        <h1 className="page-title">Inventory</h1>
         <div className="flex gap-2">
           <Button variant={activeTab === "products" ? "primary" : "outline"} onClick={() => setActiveTab("products")} icon={Package}>Products</Button>
           <Button variant={activeTab === "movements" ? "primary" : "outline"} onClick={() => setActiveTab("movements")} icon={ArrowUpDown}>Movements</Button>
@@ -169,11 +169,11 @@ const Inventory = () => {
           {products.map((product) => <Card key={product.id} className="rounded-2xl border-0 shadow-xl bg-white p-6">
               <div className="flex justify-between items-start mb-4">
                 <Package className="h-10 w-10 text-slate-900" />
-                <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${product.stock_quantity <= product.min_stock ? "bg-rose-50 text-rose-700" : product.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${product.stock_quantity <= product.min_stock ? "bg-rose-50 text-rose-700" : product.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                   {product.stock_quantity <= product.min_stock ? "Low Stock" : product.status}
                 </span>
               </div>
-              <h3 className="text-lg font-black text-slate-900">{product.name}</h3>
+              <h3 className="text-lg font-bold text-slate-900">{product.name}</h3>
               <p className="text-slate-500 text-sm mt-1">{product.category}</p>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -203,7 +203,7 @@ const Inventory = () => {
             </Card>)}
         </div>}
 
-      {showProductModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showProductModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Add Product</h2>
@@ -225,7 +225,7 @@ const Inventory = () => {
           </Card>
         </div>}
 
-      {showMovementModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showMovementModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Record Stock Movement</h2>

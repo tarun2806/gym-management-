@@ -28,8 +28,8 @@ export default function ActivationKeys() {
   if (!keys) return <p className="text-sm text-slate-500">Loading…</p>;
   return (
     <div>
-      <h1 className="text-2xl font-extrabold">Activation Keys</h1>
-      <p className="mt-1 text-sm text-slate-500">One-time keys that let a new gym owner register their organization.</p>
+      <h1 className="page-title">Activation Keys</h1>
+      <p className="page-subtitle">One-time keys that let a new gym owner register their organization.</p>
       {err && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{err}</p>}
       {msg && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{msg}</p>}
 

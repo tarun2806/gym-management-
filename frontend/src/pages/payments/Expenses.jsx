@@ -93,7 +93,7 @@ const Expenses = () => {
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Expenses</h1>
+        <h1 className="page-title">Expenses</h1>
         <Button variant="primary" icon={Plus} onClick={() => setShowAddModal(true)}>Add Expense</Button>
       </div>
 
@@ -108,7 +108,7 @@ const Expenses = () => {
             </div>
             <div className="flex items-center gap-4">
               <span className="font-bold">${expense.amount.toFixed(2)}</span>
-              <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${expense.status === "approved" ? "bg-emerald-50 text-emerald-700" : expense.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
+              <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${expense.status === "approved" ? "bg-emerald-50 text-emerald-700" : expense.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
                 {expense.status}
               </span>
               {expense.status === "pending" && <Button variant="primary" size="sm" onClick={() => handleApprove(expense)} icon={CheckCircle}>Approve</Button>}
@@ -116,7 +116,7 @@ const Expenses = () => {
           </Card>)}
       </div>
 
-      {showAddModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showAddModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Add Expense</h2>

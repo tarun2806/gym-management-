@@ -39,7 +39,7 @@ const TemplateLibraryModal = ({ scope, importedIds = new Set(), onClose, onImpor
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-md bg-slate-900/40 text-slate-900">
+    <div className="modal-overlay">
       <Card className="w-full max-w-4xl bg-white rounded-3xl border-0 shadow-3xl max-h-[90vh] flex flex-col">
         <div className="flex items-start justify-between p-8 pb-4">
           <div>

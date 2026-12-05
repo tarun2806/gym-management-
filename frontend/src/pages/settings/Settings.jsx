@@ -127,7 +127,7 @@ const Settings = () => {
                     <div className="flex items-center gap-2 text-indigo-600 font-bold uppercase tracking-widest text-[10px] mb-3">
                         <User className="h-3.5 w-3.5" /> Personal Account
                     </div>
-                    <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight leading-none">Profile &amp; Settings</h1>
+                    <h1 className="text-4xl font-bold text-slate-900 tracking-tight leading-none">Profile &amp; Settings</h1>
                     <p className="text-slate-500 mt-4 text-lg font-medium max-w-xl leading-relaxed">Manage your own profile, notification preferences and security. Gym-wide configuration lives in the Admin Panel.</p>
                 </div>
                 {successMessage && <div className="flex items-center gap-3 bg-emerald-500 text-white px-6 py-4 rounded-2xl shadow-xl animate-in zoom-in-95 font-bold uppercase tracking-widest text-[10px]">
@@ -141,7 +141,7 @@ const Settings = () => {
     /* Navigation Menu */
   }
                 <div className="lg:col-span-3">
-                    <div className="bg-white rounded-[32px] p-3 shadow-xl shadow-slate-200/40 border-0 sticky top-24">
+                    <div className="bg-white rounded-3xl p-3 shadow-xl shadow-slate-200/40 border-0 sticky top-24">
                         <nav className="space-y-2">
                             {tabs.map((tab) => <button
     key={tab.id}
@@ -159,7 +159,7 @@ const Settings = () => {
     /* Content Area */
   }
                 <div className="lg:col-span-9">
-                    <Card className="p-0 overflow-hidden border-0 shadow-lg shadow-slate-200/40 rounded-[32px] bg-white relative">
+                    <Card className="p-0 overflow-hidden border-0 shadow-lg shadow-slate-200/40 rounded-3xl bg-white relative">
                         <Form onSubmit={handleSave}>
                             {activeTab === "profile" && <div className="p-8 md:p-10 space-y-8 animate-in fade-in duration-500 relative z-10">
                                     {

@@ -5,9 +5,9 @@ import { api } from "../../lib/api";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberService, classService, equipmentService } from "../../lib/services";
 import { expiryStatus } from "../../utils/dates";
-import { Users, Calendar, Activity, ArrowRight, Layout, DollarSign, Box, CalendarClock, UserCheck, AlertTriangle } from "lucide-react";
+import { Users, Calendar, Activity, ArrowRight, Layout, DollarSign, Box, CalendarClock, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card } from "../../components/ui";
+import { Card, PageHeader, StatCard } from "../../components/ui";
 const DAY_MS = 24 * 60 * 60 * 1e3;
 const Dashboard = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -114,77 +114,39 @@ const Dashboard = () => {
       {
     /* Header Section */
   }
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 text-indigo-600 font-bold uppercase tracking-widest text-[10px] mb-3">
-            Operational Overview
-          </div>
-          <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight leading-none">{getGreeting()}</h1>
-          <p className="text-slate-500 mt-4 text-lg font-medium max-w-lg">{statusLine}</p>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-white rounded-[24px] shadow-lg shadow-slate-100 flex items-center gap-3">
-            <div className="h-10 w-10 bg-slate-900 rounded-xl flex items-center justify-center text-white">
-              <Calendar className="h-5 w-5" />
+      <PageHeader
+        eyebrow="Operational Overview"
+        title={getGreeting()}
+        subtitle={statusLine}
+        actions={
+          <div className="surface-card flex items-center gap-3 rounded-2xl px-4 py-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+              <Calendar className="h-4 w-4" />
             </div>
-            <div className="pr-3">
-              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Today</p>
-              <p className="text-xs font-bold text-slate-900">{currentTime.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}</p>
+            <div>
+              <p className="stat-label">Today</p>
+              <p className="text-xs font-bold text-slate-900">{currentTime.toLocaleDateString("en-IN", { weekday: "short", month: "short", day: "numeric" })}</p>
             </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {
     /* Stats Grid */
   }
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        <Card className="rounded-2xl border-0 shadow-lg shadow-slate-200/40 p-6 bg-white group hover:-translate-y-1 transition-all duration-300">
-          <div className="flex justify-between items-start mb-4">
-            <div className="h-10 w-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
-              <Users className="h-5 w-5" />
-            </div>
-            <span className="text-[9px] font-bold bg-slate-50 text-slate-400 px-2 py-0.5 rounded-full uppercase tracking-widest">All-time</span>
-          </div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Total Members</p>
-          <h3 className="text-2xl font-black text-slate-900 tracking-tight">{statsData.members}</h3>
-        </Card>
-
-        <Card className="rounded-2xl border-0 shadow-lg shadow-slate-200/40 p-6 bg-white group hover:-translate-y-1 transition-all duration-300">
-          <div className="flex justify-between items-start mb-4">
-            <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300">
-              <Layout className="h-5 w-5" />
-            </div>
-            <UserCheck className="h-4 w-4 text-emerald-500" />
-          </div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Active Classes</p>
-          <h3 className="text-2xl font-black text-slate-900 tracking-tight">{statsData.classes}</h3>
-        </Card>
-
-        {statsData.revenueMonth != null && <Card className="rounded-2xl border border-slate-200/80 shadow-sm p-6 bg-white">
-          <div className="flex justify-between items-start mb-4">
-            <div className="h-10 w-10 bg-teal-50 text-teal-700 rounded-xl flex items-center justify-center">
-              <DollarSign className="h-5 w-5" />
-            </div>
-            <span className="text-[10px] font-semibold bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full uppercase tracking-wide">This month</span>
-          </div>
-          <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-1">Revenue</p>
-          <h3 className="text-2xl font-bold text-slate-900 tracking-tight">{statsData.revenueMonth}</h3>
-        </Card>}
-
-        <Card className="rounded-2xl border-0 shadow-lg shadow-slate-200/40 p-6 bg-white group hover:-translate-y-1 transition-all duration-300">
-          <div className="flex justify-between items-start mb-4">
-            <div className="h-10 w-10 bg-orange-50 text-orange-600 rounded-xl flex items-center justify-center group-hover:bg-orange-600 group-hover:text-white transition-colors duration-300">
-              <Box className="h-5 w-5" />
-            </div>
-            <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest ${maintenanceDue > 0 ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-400"}`}>
-              {statsData.equipment.hasData ? `${statsData.equipment.operational}/${statsData.equipment.total} OK` : "No data"}
-            </span>
-          </div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Equipment Operational</p>
-          <h3 className="text-2xl font-black text-slate-900 tracking-tight">{statsData.equipment.value}</h3>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={Users} label="Total Members" value={statsData.members} hint="All-time" tone="blue" />
+        <StatCard icon={Layout} label="Active Classes" value={statsData.classes} hint="Scheduled programs" tone="emerald" />
+        {statsData.revenueMonth != null && (
+          <StatCard icon={DollarSign} label="Revenue" value={statsData.revenueMonth} hint="This month" tone="indigo" />
+        )}
+        <StatCard
+          icon={Box}
+          label="Equipment Operational"
+          value={statsData.equipment.value}
+          hint={statsData.equipment.hasData ? `${statsData.equipment.operational}/${statsData.equipment.total} units OK` : "No equipment data"}
+          tone={maintenanceDue > 0 ? "amber" : "slate"}
+        />
       </div>
 
       {
@@ -192,15 +154,15 @@ const Dashboard = () => {
   }
       {expiring.length > 0 && <Card className="rounded-2xl border-0 shadow-lg shadow-slate-200/40 bg-white p-6">
           <div className="flex items-center justify-between mb-4">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
               <CalendarClock className="h-3.5 w-3.5 text-amber-500" /> Expiring in 7 days
             </p>
-            <Link to="/members" className="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Manage</Link>
+            <Link to="/members" className="text-[9px] font-bold text-indigo-600 uppercase tracking-widest">Manage</Link>
           </div>
           <div className="flex flex-wrap gap-3">
             {expiring.map((m) => <div key={m.id} className="px-4 py-2 bg-amber-50 border border-amber-100 rounded-xl">
                 <p className="text-xs font-bold text-slate-900">{m.name}</p>
-                <p className="text-[9px] font-black text-amber-600 uppercase tracking-widest">
+                <p className="text-[9px] font-bold text-amber-600 uppercase tracking-widest">
                   {m.days_left <= 1 ? "Today" : `${m.days_left} days left`}
                 </p>
               </div>)}
@@ -211,15 +173,15 @@ const Dashboard = () => {
         {
     /* Today: schedule + pulse (operational monitoring, not admin shortcuts) */
   }
-        <Card className="lg:col-span-2 rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white overflow-hidden p-8">
+        <Card className="lg:col-span-2 rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white overflow-hidden p-8">
           <div className="mb-6 flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-black text-slate-900 tracking-tight">Today at a Glance</h3>
+              <h3 className="text-xl font-bold text-slate-900 tracking-tight">Today at a Glance</h3>
               <p className="text-slate-500 text-xs font-medium mt-1">Live operational status.</p>
             </div>
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-indigo-500" />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{checkInsToday} check-ins</span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{checkInsToday} check-ins</span>
             </div>
           </div>
 
@@ -232,14 +194,14 @@ const Dashboard = () => {
     const full = c.capacity > 0 && c.enrolled >= c.capacity;
     return <div key={c.id} className="flex items-center gap-4 p-4 rounded-2xl border border-slate-100 hover:bg-slate-50 transition-colors">
                     <div className="w-16 shrink-0 text-center">
-                      <p className="text-xs font-black text-slate-900">{c.schedule_time || "\u2014"}</p>
+                      <p className="text-xs font-bold text-slate-900">{c.schedule_time || "\u2014"}</p>
                       <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Room {c.room}</p>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">{c.name}</p>
                       <p className="text-[10px] font-medium text-slate-400 truncate">Coach: {c.instructor}</p>
                     </div>
-                    <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full ${full ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>
+                    <span className={`text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full ${full ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>
                       {c.enrolled}/{c.capacity || "\u2014"}
                     </span>
                   </div>;
@@ -251,7 +213,7 @@ const Dashboard = () => {
               <p className="text-[11px] font-bold text-amber-700">
                 {maintenanceDue} equipment item{maintenanceDue > 1 ? "s" : ""} not marked operational.
               </p>
-              <Link to="/equipment" className="ml-auto text-[9px] font-black text-amber-700 uppercase tracking-widest flex items-center gap-1">
+              <Link to="/equipment" className="ml-auto text-[9px] font-bold text-amber-700 uppercase tracking-widest flex items-center gap-1">
                 Review <ArrowRight className="h-3 w-3" />
               </Link>
             </div>}
@@ -260,9 +222,9 @@ const Dashboard = () => {
         {
     /* Recent Activity */
   }
-        <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-slate-900 text-white p-8 relative overflow-hidden">
+        <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-slate-900 text-white p-8 relative overflow-hidden">
           <div className="relative z-10">
-            <h3 className="text-lg font-black text-white tracking-tight mb-2 flex items-center gap-2">
+            <h3 className="text-lg font-bold text-white tracking-tight mb-2 flex items-center gap-2">
               <div className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" /> Latest Updates
             </h3>
             <p className="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-6 leading-relaxed">Recent member enrollments</p>
@@ -274,7 +236,7 @@ const Dashboard = () => {
 
                   <div className="space-y-0.5">
                     <div className="flex items-center justify-between">
-                      <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Enrollment</p>
+                      <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Enrollment</p>
                       <span className="text-[8px] font-bold text-slate-600">{activity.time}</span>
                     </div>
                     <p className="text-xs font-bold text-white truncate">{activity.member}</p>
@@ -282,7 +244,7 @@ const Dashboard = () => {
                 </div>)}
             </div>
 
-            <Link to="/members" className="mt-8 group flex items-center justify-center p-3.5 bg-white/5 hover:bg-white/10 rounded-2xl text-[9px] font-black uppercase tracking-widest transition-all border border-white/5">
+            <Link to="/members" className="mt-8 group flex items-center justify-center p-3.5 bg-white/5 hover:bg-white/10 rounded-2xl text-[9px] font-bold uppercase tracking-widest transition-all border border-white/5">
               View All <ArrowRight className="h-3 w-3 ml-2 group-hover:translate-x-2 transition-transform" />
             </Link>
           </div>

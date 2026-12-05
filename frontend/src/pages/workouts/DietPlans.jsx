@@ -282,8 +282,8 @@ const DietPlans = () => {
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div className="text-center">
-                        <span className="text-[10px] font-black uppercase text-slate-400 block tracking-widest">Logic</span>
-                        <span className="text-lg font-black text-slate-900 leading-none">SPLIT</span>
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block tracking-widest">Logic</span>
+                        <span className="text-lg font-bold text-slate-900 leading-none">SPLIT</span>
                     </div>
                 </div>
             </div>;
@@ -294,10 +294,10 @@ const DietPlans = () => {
   }
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div>
-                    <div className="flex items-center gap-2 text-indigo-600 font-black uppercase tracking-widest text-[9px] mb-2">
+                    <div className="flex items-center gap-2 text-indigo-600 font-bold uppercase tracking-widest text-[9px] mb-2">
                         <Scale className="h-3.5 w-3.5" /> Nutrition Engine
                     </div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-none flex items-center gap-4">
+                    <h1 className="page-title leading-none flex items-center gap-4">
                         Diet Plans
                         <span className="px-3 py-1 bg-indigo-500 text-white text-[9px] font-bold uppercase tracking-widest rounded-full shadow-md">
                             Smart Core
@@ -308,13 +308,13 @@ const DietPlans = () => {
 
                 <div className="flex bg-slate-100 p-1 rounded-2xl shadow-inner border border-slate-200">
                     {canManage && <button
-    className={`h-11 px-6 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === "generator" ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
+    className={`h-11 px-6 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "generator" ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
     onClick={() => setActiveTab("generator")}
   >
                             Generator
                         </button>}
                     <button
-    className={`h-11 px-6 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === "my-plans" ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
+    className={`h-11 px-6 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === "my-plans" ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
     onClick={() => setActiveTab("my-plans")}
   >
                         Vault
@@ -462,7 +462,7 @@ const DietPlans = () => {
     type="button"
     onClick={generateLocalPlan}
     disabled={isGenerating}
-    className="w-full h-14 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] flex items-center justify-center gap-3 shadow-xl shadow-slate-200 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+    className="w-full h-14 bg-slate-900 text-white rounded-2xl font-bold uppercase tracking-widest text-[10px] flex items-center justify-center gap-3 shadow-xl shadow-slate-200 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
   >
                                     {isGenerating ? <>
                                             <div className="h-4 w-4 border-2 border-white border-t-transparent animate-spin rounded-full" />
@@ -485,14 +485,14 @@ const DietPlans = () => {
     /* Summary Cards */
   }
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                    <Card className="md:col-span-2 p-8 bg-slate-900 text-white border-0 rounded-[32px] relative overflow-hidden shadow-xl shadow-slate-200">
+                                    <Card className="md:col-span-2 p-8 bg-slate-900 text-white border-0 rounded-3xl relative overflow-hidden shadow-xl shadow-slate-200">
                                         <div className="absolute top-0 right-0 p-8 opacity-5">
                                             <Flame className="h-32 w-32" />
                                         </div>
                                         <div className="relative z-10">
                                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 italic">Target Daily Consumption</p>
                                             <div className="flex items-baseline gap-3 mb-6">
-                                                <h3 className="text-5xl font-black tracking-tighter text-indigo-400">{generatedPlan.calories}</h3>
+                                                <h3 className="text-5xl font-bold tracking-tighter text-indigo-400">{generatedPlan.calories}</h3>
                                                 <span className="text-base font-bold text-slate-500 uppercase tracking-widest italic">KCAL</span>
                                             </div>
                                             <div className="pt-6 border-t border-white/5">
@@ -503,7 +503,7 @@ const DietPlans = () => {
                                         </div>
                                     </Card>
 
-                                    <Card className="p-8 bg-white border-0 rounded-[32px] shadow-xl shadow-slate-100 flex flex-col justify-center">
+                                    <Card className="p-8 bg-white border-0 rounded-3xl shadow-xl shadow-slate-100 flex flex-col justify-center">
                                         <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-6 text-center">Macro Profile</h3>
                                         <MacroDistributionChart {...generatedPlan.macros} />
                                         <div className="mt-6 space-y-3">
@@ -516,7 +516,7 @@ const DietPlans = () => {
                                                         <div className={`h-1.5 w-1.5 rounded-full ${m.color}`} />
                                                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{m.label}</span>
                                                     </div>
-                                                    <span className="text-xs font-black text-slate-900">{m.val}%</span>
+                                                    <span className="text-xs font-bold text-slate-900">{m.val}%</span>
                                                 </div>)}
                                         </div>
                                     </Card>
@@ -526,20 +526,20 @@ const DietPlans = () => {
     /* Controls */
   }
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
                                         Meal Matrix <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                                     </h3>
                                     <div className="flex gap-3">
                                         <button
     onClick={savePlan}
     disabled={saving}
-    className="h-11 px-6 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all shadow-md disabled:opacity-50"
+    className="h-11 px-6 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all shadow-md disabled:opacity-50"
   >
                                             {saving ? "Saving..." : "Save Strategy"}
                                         </button>
                                         <button
     onClick={() => window.print()}
-    className="h-11 px-6 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg flex items-center gap-2"
+    className="h-11 px-6 bg-slate-900 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-black transition-all shadow-lg flex items-center gap-2"
   >
                                             Export PDF <ArrowRight className="h-3.5 w-3.5" />
                                         </button>
@@ -555,14 +555,14 @@ const DietPlans = () => {
     { title: "Lunch", icon: Utensils, meals: generatedPlan.meals.lunch, color: "text-indigo-500" },
     { title: "Snacks", icon: Droplets, meals: generatedPlan.meals.snacks, color: "text-amber-500" },
     { title: "Dinner", icon: ChefHat, meals: generatedPlan.meals.dinner, color: "text-slate-900" }
-  ].map((section, idx) => <Card key={idx} className="overflow-hidden rounded-[32px] border-0 shadow-xl shadow-slate-100 bg-white group">
+  ].map((section, idx) => <Card key={idx} className="overflow-hidden rounded-3xl border-0 shadow-xl shadow-slate-100 bg-white group">
                                             <div className="p-6 border-b border-slate-50 flex items-center justify-between bg-slate-50/30 group-hover:bg-slate-50/80 transition-colors">
                                                 <div className="flex items-center gap-3">
                                                     <div className={`h-10 w-10 rounded-xl bg-white shadow-sm flex items-center justify-center ${section.color}`}>
                                                         <section.icon className="h-5 w-5" />
                                                     </div>
                                                     <div>
-                                                        <h4 className="text-base font-black text-slate-900 tracking-tight leading-none">{section.title}</h4>
+                                                        <h4 className="text-base font-bold text-slate-900 tracking-tight leading-none">{section.title}</h4>
                                                         <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Recommended Meal</p>
                                                     </div>
                                                 </div>
@@ -576,7 +576,7 @@ const DietPlans = () => {
                                                             <img src={meal.image} alt={meal.name} className="h-full w-full object-cover" />
                                                         </div>
                                                         <div className="flex-1">
-                                                            <h4 className="text-lg font-black text-slate-900 tracking-tight group-hover/item:text-indigo-600 transition-colors">{meal.name}</h4>
+                                                            <h4 className="text-lg font-bold text-slate-900 tracking-tight group-hover/item:text-indigo-600 transition-colors">{meal.name}</h4>
                                                             <div className="grid grid-cols-4 gap-2 mt-4">
                                                                 <div className="bg-white border border-indigo-100 px-2 py-1.5 rounded-lg text-center">
                                                                     <p className="text-[7px] font-bold text-indigo-400 uppercase">Pro</p>
@@ -601,10 +601,10 @@ const DietPlans = () => {
                                         </Card>)}
                                 </div>
                             </div> : <div className="h-full min-h-[500px] flex flex-col items-center justify-center p-12 bg-white shadow-xl shadow-slate-50 rounded-[48px] border-4 border-dashed border-slate-100">
-                                <div className="h-24 w-24 bg-indigo-50 rounded-[32px] flex items-center justify-center mb-6 shadow-inner">
+                                <div className="h-24 w-24 bg-indigo-50 rounded-3xl flex items-center justify-center mb-6 shadow-inner">
                                     <Utensils className="h-10 w-10 text-indigo-400" />
                                 </div>
-                                <h3 className="text-2xl font-black text-slate-900 mb-4 tracking-tight">Strategy Pending</h3>
+                                <h3 className="text-2xl font-bold text-slate-900 mb-4 tracking-tight">Strategy Pending</h3>
                                 <p className="text-slate-400 text-base font-medium max-w-sm mx-auto text-center italic leading-relaxed">
                                     Input your biometrics on the left to activate the nutritional engine and generate your personalized South Indian meal protocol.
                                 </p>
@@ -614,7 +614,7 @@ const DietPlans = () => {
                     {savedPlans.length > 0 ? savedPlans.map((plan) => <Card key={plan.id} className="rounded-3xl border-0 shadow-xl shadow-slate-100 hover:shadow-indigo-50 transition-all group bg-white overflow-hidden flex flex-col">
                                 <div className="p-8 flex-grow">
                                     <div className="flex items-center justify-between mb-6">
-                                        <div className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border
+                                        <div className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border
                       ${plan.goals === "fat-loss" ? "bg-rose-50 text-rose-600 border-rose-100" : plan.goals === "muscle-gain" ? "bg-indigo-50 text-indigo-600 border-indigo-100" : "bg-emerald-50 text-emerald-600 border-emerald-100"}`}>
                                             {plan.goals.replace("-", " ")}
                                         </div>
@@ -624,8 +624,8 @@ const DietPlans = () => {
                                         </span>
                                     </div>
 
-                                    <h3 className="text-4xl font-black text-slate-900 tracking-tight mb-1">
-                                        {plan.calories} <span className="text-lg font-black text-slate-400 uppercase italic">kcal</span>
+                                    <h3 className="text-4xl font-bold text-slate-900 tracking-tight mb-1">
+                                        {plan.calories} <span className="text-lg font-bold text-slate-400 uppercase italic">kcal</span>
                                     </h3>
                                     <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest flex items-center italic mb-8">
                                         <ChefHat className="h-3.5 w-3.5 mr-1.5" />
@@ -635,21 +635,21 @@ const DietPlans = () => {
                                     <div className="grid grid-cols-3 gap-3 mb-6">
                                         <div className="text-center p-3 bg-slate-50 rounded-2xl group-hover:bg-indigo-100/50 transition-colors">
                                             <p className="text-[8px] font-bold text-slate-400 uppercase">Pro</p>
-                                            <p className="text-base font-black text-indigo-600">{plan.macros.protein}%</p>
+                                            <p className="text-base font-bold text-indigo-600">{plan.macros.protein}%</p>
                                         </div>
                                         <div className="text-center p-3 bg-slate-50 rounded-2xl group-hover:bg-emerald-100/50 transition-colors">
                                             <p className="text-[8px] font-bold text-slate-400 uppercase">Carb</p>
-                                            <p className="text-base font-black text-emerald-600">{plan.macros.carbs}%</p>
+                                            <p className="text-base font-bold text-emerald-600">{plan.macros.carbs}%</p>
                                         </div>
                                         <div className="text-center p-3 bg-slate-50 rounded-2xl group-hover:bg-amber-100/50 transition-colors">
                                             <p className="text-[8px] font-bold text-slate-400 uppercase">Fat</p>
-                                            <p className="text-base font-black text-amber-600">{plan.macros.fats}%</p>
+                                            <p className="text-base font-bold text-amber-600">{plan.macros.fats}%</p>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between group-hover:bg-slate-100/50 transition-colors">
-                                    <button onClick={() => loadPlan(plan)} className="text-[10px] font-black text-slate-900 hover:text-indigo-600 transition-colors uppercase tracking-widest flex items-center gap-2">
+                                    <button onClick={() => loadPlan(plan)} className="text-[10px] font-bold text-slate-900 hover:text-indigo-600 transition-colors uppercase tracking-widest flex items-center gap-2">
                                         View Protocol <ArrowRight className="h-3 w-3" />
                                     </button>
                                     {canManage && <button onClick={(e) => deletePlan(plan.id, e)} className="p-2.5 bg-white text-slate-400 hover:text-rose-600 rounded-xl shadow-sm transition-all hover:scale-110">
@@ -658,9 +658,9 @@ const DietPlans = () => {
                                 </div>
                             </Card>) : <Card className="col-span-full py-24 text-center rounded-[48px] border-4 border-dashed border-slate-100 flex flex-col items-center">
                             <History className="h-16 w-16 text-slate-200 mb-6" />
-                            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Archive Empty</h3>
+                            <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Archive Empty</h3>
                             <p className="text-slate-400 max-w-sm mt-2 text-sm font-medium italic">{canManage ? "Your personalized diet protocols will appear here once saved." : "No diet protocols have been saved yet."}</p>
-                            {canManage && <Button variant="outline" className="mt-8 rounded-2xl h-12 px-8 text-[10px] font-black uppercase tracking-widest" onClick={() => setActiveTab("generator")}>Open Engine</Button>}
+                            {canManage && <Button variant="outline" className="mt-8 rounded-2xl h-12 px-8 text-[10px] font-bold uppercase tracking-widest" onClick={() => setActiveTab("generator")}>Open Engine</Button>}
                         </Card>}
                 </div>}
         </div>;

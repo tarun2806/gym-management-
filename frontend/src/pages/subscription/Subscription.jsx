@@ -83,7 +83,7 @@ export default function Subscription() {
   if (orgLoading) return <p className="text-sm text-slate-500">Loading…</p>;
   if (!isOwner) return (
     <div className="mx-auto max-w-2xl rounded-xl border border-slate-200 bg-white p-8 text-center">
-      <h1 className="text-xl font-extrabold">Subscription management</h1>
+      <h1 className="text-xl font-bold">Subscription management</h1>
       <p className="mt-2 text-sm text-slate-500">Only the organization owner can view or manage the gym's subscription. If you are the owner, make sure you have selected the correct organization.</p>
     </div>
   );
@@ -95,7 +95,7 @@ export default function Subscription() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold">Subscription</h1>
+        <h1 className="text-2xl font-bold">Subscription</h1>
         <p className="mt-1 text-sm text-slate-500">Your gym's GymPro plan and billing.</p>
       </div>
 
@@ -124,7 +124,7 @@ export default function Subscription() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Current plan</p>
-              <p className="mt-1 text-lg font-extrabold">{sub.plan_snapshot || "—"}</p>
+              <p className="mt-1 text-lg font-bold">{sub.plan_snapshot || "—"}</p>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${cls}`}>{label}</span>
           </div>
@@ -138,15 +138,15 @@ export default function Subscription() {
       )}
 
       <div>
-        <h2 className="text-lg font-extrabold">Annual plans</h2>
+        <h2 className="text-lg font-bold">Annual plans</h2>
         {plans.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">No plans available right now — contact support.</p>
         ) : (
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {plans.map((p) => (
               <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-5">
-                <h3 className="font-extrabold">{p.name}</h3>
-                <p className="mt-1 text-2xl font-extrabold">₹{Number(p.annual_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/year</span></p>
+                <h3 className="font-bold">{p.name}</h3>
+                <p className="mt-1 text-2xl font-bold">₹{Number(p.annual_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/year</span></p>
                 <p className="mt-1 text-xs text-slate-400">{p.currency} · {p.duration_days ?? 365} days</p>
                 <button
                   onClick={() => checkout(p.id)}
@@ -162,7 +162,7 @@ export default function Subscription() {
 
       {sub?.payments?.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-lg font-extrabold">Payment history</h2>
+          <h2 className="text-lg font-bold">Payment history</h2>
           <ul className="mt-3 divide-y text-sm">
             {sub.payments.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-2">

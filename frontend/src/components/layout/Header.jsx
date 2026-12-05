@@ -83,7 +83,7 @@ const Header = ({ onMenuClick }) => {
           <label className="hidden min-w-0 sm:block">
             <span className="sr-only">Organization</span>
             <select
-              className="max-w-[180px] truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+              className="max-w-[180px] truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
               value={currentOrganization?.id || ""}
               onChange={(e) => {
                 const org = organizations.find((o) => o.id === e.target.value);
@@ -100,7 +100,7 @@ const Header = ({ onMenuClick }) => {
           <label className="hidden min-w-0 md:block">
             <span className="sr-only">Branch</span>
             <select
-              className="max-w-[160px] truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+              className="max-w-[160px] truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
               value={currentBranch?.id || ""}
               onChange={(e) => {
                 const branch = branches.find((b) => b.id === e.target.value) || null;
@@ -139,7 +139,7 @@ const Header = ({ onMenuClick }) => {
           {showNotifications && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowNotifications(false)} />
-              <div className="absolute right-0 z-20 mt-2 w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-card sm:w-80">
+              <div className="absolute right-0 z-20 mt-2 w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-pop sm:w-80">
                 <div className="flex items-center justify-between border-b border-slate-100 p-3">
                   <h3 className="text-sm font-semibold">Notifications</h3>
                   <span className="text-xs text-slate-400">{unreadCount} new</span>
@@ -197,7 +197,7 @@ const Header = ({ onMenuClick }) => {
           {showUserMenu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setShowUserMenu(false)} />
-              <div className="absolute right-0 z-20 mt-2 w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-card sm:w-64">
+              <div className="absolute right-0 z-20 mt-2 w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-pop sm:w-64">
                 <div className="border-b border-slate-100 p-3">
                   <p className="font-semibold text-slate-900">{user?.username || "Account"}</p>
                   <p className="truncate text-xs text-slate-500">{user?.email}</p>

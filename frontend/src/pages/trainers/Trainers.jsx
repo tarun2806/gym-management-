@@ -150,8 +150,8 @@ const Trainers = () => {
   }
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Trainers</h1>
-          <p className="text-slate-500 mt-1 text-base">Manage your gym's training staff.</p>
+          <h1 className="page-title">Trainers</h1>
+          <p className="page-subtitle">Manage your gym's training staff.</p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" className="rounded-xl border-slate-200 px-4 h-10 text-sm" icon={Shield}>
@@ -168,11 +168,11 @@ const Trainers = () => {
   }
       <div className="flex flex-col md:flex-row items-center gap-4">
         <div className="relative flex-1 group">
-          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-300 h-4 w-4 group-focus-within:text-blue-500 transition-colors" />
+          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-300 h-4 w-4 group-focus-within:text-brand-500 transition-colors" />
           <input
     type="text"
     placeholder="Search trainers..."
-    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-100 rounded-xl shadow-lg shadow-slate-50 focus:ring-4 focus:ring-blue-50 outline-none transition-all font-bold text-sm"
+    className="w-full pl-10 pr-4 py-3 bg-white border border-slate-100 rounded-xl shadow-lg shadow-slate-50 focus:ring-4 focus:ring-brand-50 outline-none transition-all font-bold text-sm"
     value={searchTerm}
     onChange={(e) => setSearchTerm(e.target.value)}
   />
@@ -198,7 +198,7 @@ const Trainers = () => {
           <div className="h-16 w-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-200">
             <User className="h-8 w-8" />
           </div>
-          <h3 className="text-xl font-black text-slate-900">No Trainers Found</h3>
+          <h3 className="text-xl font-bold text-slate-900">No Trainers Found</h3>
           <p className="text-slate-500 mt-1 text-sm">No trainers match your search.</p>
         </Card> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredTrainers.map((trainer) => {
@@ -208,7 +208,7 @@ const Trainers = () => {
               <div className="p-6">
                 <div className="flex justify-between items-start mb-6">
                   <div className="relative">
-                    <div className="h-16 w-16 rounded-xl bg-slate-100 flex items-center justify-center font-black text-xl text-slate-400 overflow-hidden shadow-inner">
+                    <div className="h-16 w-16 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-xl text-slate-400 overflow-hidden shadow-inner">
                       {trainer.name[0]}
                     </div>
                     <div className={`absolute -bottom-1 -right-1 h-5 w-5 rounded-lg border-2 border-white flex items-center justify-center ${trainer.status.toLowerCase() === "active" ? "bg-emerald-400" : "bg-slate-300"}`}>
@@ -216,7 +216,7 @@ const Trainers = () => {
                     </div>
                   </div>
                   <div className="flex gap-1.5">
-                    <button onClick={() => openViewModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-blue-600 rounded-lg transition-all">
+                    <button onClick={() => openViewModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-brand-600 rounded-lg transition-all">
                       <Eye className="h-4 w-4" />
                     </button>
                     <button onClick={() => openEditModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-emerald-600 rounded-lg transition-all" title="Edit">
@@ -232,15 +232,15 @@ const Trainers = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="text-xl font-black text-slate-900 tracking-tight">{trainer.name}</h3>
-                  <div className="inline-flex items-center px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-[9px] font-black uppercase tracking-widest border border-blue-100">
+                  <h3 className="text-xl font-bold text-slate-900 tracking-tight">{trainer.name}</h3>
+                  <div className="inline-flex items-center px-2 py-0.5 bg-brand-50 text-brand-600 rounded-full text-[9px] font-bold uppercase tracking-widest border border-brand-100">
                     <Zap className="h-2.5 w-2.5 mr-1.5" />
                     {trainer.specialization}
                   </div>
                   {trainerInviteStatus && (
                     <button
                       onClick={() => setInviteTrainer(trainer)}
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${INVITE_STATUS_STYLES[trainerInviteStatus] || "bg-slate-100 text-slate-600 border-slate-200"}`}
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest border ${INVITE_STATUS_STYLES[trainerInviteStatus] || "bg-slate-100 text-slate-600 border-slate-200"}`}
                       title="View invitation"
                     >
                       Invite: {trainerInviteStatus}
@@ -253,12 +253,12 @@ const Trainers = () => {
 
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 group-hover:bg-white transition-colors">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Exp</p>
-                    <p className="text-xs font-black text-slate-900">{trainer.experience}</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Exp</p>
+                    <p className="text-xs font-bold text-slate-900">{trainer.experience}</p>
                   </div>
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 group-hover:bg-white transition-colors">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Rating</p>
-                    <div className="flex items-center text-xs font-black text-slate-900">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Rating</p>
+                    <div className="flex items-center text-xs font-bold text-slate-900">
                       {trainer.rating} <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400 ml-1" />
                     </div>
                   </div>
@@ -268,10 +268,10 @@ const Trainers = () => {
                   <a href={`tel:${trainer.phone}`} className="flex-1 h-10 bg-slate-900 text-white rounded-xl flex items-center justify-center hover:scale-105 transition-transform">
                     <Smartphone className="h-4 w-4" />
                   </a>
-                  <a href={`mailto:${trainer.email}`} className="flex-1 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center hover:scale-105 transition-transform shadow-md shadow-blue-50">
+                  <a href={`mailto:${trainer.email}`} className="flex-1 h-10 bg-brand-600 text-white rounded-xl flex items-center justify-center hover:scale-105 transition-transform shadow-md shadow-brand-50">
                     <Mail className="h-4 w-4" />
                   </a>
-                  <div className="flex-1 flex items-center justify-center font-black text-slate-900 text-sm">
+                  <div className="flex-1 flex items-center justify-center font-bold text-slate-900 text-sm">
                     ${trainer.hourly_rate}<span className="text-[9px] text-slate-400 ml-1">/hr</span>
                   </div>
                 </div>
@@ -283,7 +283,7 @@ const Trainers = () => {
       {
     /* Add Trainer Modal */
   }
-      {showAddModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+      {showAddModal && <div className="modal-overlay">
           <Card className="max-w-2xl w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="flex flex-col md:flex-row">
               <div className="md:w-1/3 bg-slate-900 p-8 text-white flex flex-col justify-between">
@@ -305,7 +305,7 @@ const Trainers = () => {
                       <input
     type="text"
     required
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm transition-all"
     placeholder="Name..."
     value={newTrainer.name}
     onChange={(e) => setNewTrainer({ ...newTrainer, name: e.target.value })}
@@ -316,7 +316,7 @@ const Trainers = () => {
                       <input
     type="email"
     required
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm transition-all"
     placeholder="email@example.com"
     value={newTrainer.email}
     onChange={(e) => setNewTrainer({ ...newTrainer, email: e.target.value })}
@@ -329,7 +329,7 @@ const Trainers = () => {
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Specialization</label>
                       <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm"
     placeholder="Specialty..."
     value={newTrainer.specialization}
     onChange={(e) => setNewTrainer({ ...newTrainer, specialization: e.target.value })}
@@ -339,7 +339,7 @@ const Trainers = () => {
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Experience</label>
                       <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm"
     placeholder="Years..."
     value={newTrainer.experience}
     onChange={(e) => setNewTrainer({ ...newTrainer, experience: e.target.value })}
@@ -352,7 +352,7 @@ const Trainers = () => {
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Rate ($)</label>
                       <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm"
     value={newTrainer.hourly_rate}
     onChange={(e) => setNewTrainer({ ...newTrainer, hourly_rate: parseInt(e.target.value) })}
   />
@@ -361,7 +361,7 @@ const Trainers = () => {
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Location</label>
                       <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm"
     placeholder="Room..."
     value={newTrainer.location}
     onChange={(e) => setNewTrainer({ ...newTrainer, location: e.target.value })}
@@ -372,7 +372,7 @@ const Trainers = () => {
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Bio</label>
                     <textarea
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 outline-none text-sm min-h-[80px]"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 outline-none text-sm min-h-[80px]"
     value={newTrainer.bio}
     onChange={(e) => setNewTrainer({ ...newTrainer, bio: e.target.value })}
   />
@@ -391,7 +391,7 @@ const Trainers = () => {
       {
     /* Edit Trainer Modal */
   }
-      {showEditModal && selectedTrainer && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+      {showEditModal && selectedTrainer && <div className="modal-overlay">
           <Card className="max-w-xl w-full p-8 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200 relative">
             <button onClick={() => setShowEditModal(false)} className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-900 transition-colors">
               <X className="h-5 w-5" />
@@ -406,21 +406,21 @@ const Trainers = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Name</label>
-                  <input type="text" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 text-sm outline-none" value={selectedTrainer.name} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, name: e.target.value })} />
+                  <input type="text" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 text-sm outline-none" value={selectedTrainer.name} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, name: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Specialization</label>
-                  <input type="text" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 text-sm outline-none" value={selectedTrainer.specialization} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, specialization: e.target.value })} />
+                  <input type="text" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 text-sm outline-none" value={selectedTrainer.specialization} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, specialization: e.target.value })} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Rate ($)</label>
-                  <input type="number" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 text-sm outline-none" value={selectedTrainer.hourly_rate} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, hourly_rate: parseInt(e.target.value) })} />
+                  <input type="number" className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 text-sm outline-none" value={selectedTrainer.hourly_rate} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, hourly_rate: parseInt(e.target.value) })} />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Status</label>
-                  <select className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 text-sm outline-none" value={selectedTrainer.status} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, status: e.target.value })}>
+                  <select className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 text-sm outline-none" value={selectedTrainer.status} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, status: e.target.value })}>
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </select>
@@ -428,12 +428,12 @@ const Trainers = () => {
               </div>
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Bio</label>
-                <textarea className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-50 text-sm outline-none min-h-[80px]" value={selectedTrainer.bio} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, bio: e.target.value })} />
+                <textarea className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-brand-50 text-sm outline-none min-h-[80px]" value={selectedTrainer.bio} onChange={(e) => setSelectedTrainer({ ...selectedTrainer, bio: e.target.value })} />
               </div>
 
               <div className="flex gap-3 pt-6">
                 <Button type="button" variant="outline" className="flex-1 rounded-xl py-3 text-xs" onClick={() => setShowEditModal(false)}>Cancel</Button>
-                <Button type="submit" variant="primary" className="flex-2 rounded-xl py-3 bg-blue-600 text-xs shadow-lg" loading={submitLoading}>Save Changes</Button>
+                <Button type="submit" variant="primary" className="flex-2 rounded-xl py-3 bg-brand-600 text-xs shadow-lg" loading={submitLoading}>Save Changes</Button>
               </div>
             </form>
           </Card>
@@ -442,7 +442,7 @@ const Trainers = () => {
       {
     /* View Trainer Modal */
   }
-      {showViewModal && selectedTrainer && <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+      {showViewModal && selectedTrainer && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-300">
             <div className="p-8 relative">
               <button onClick={() => setShowViewModal(false)} className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-900 transition-colors">
@@ -451,10 +451,10 @@ const Trainers = () => {
 
               <div className="text-center mb-8">
                 <div className="h-20 w-20 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4 shadow-inner overflow-hidden">
-                  <div className="text-3xl font-black text-slate-300">{selectedTrainer.name[0]}</div>
+                  <div className="text-3xl font-bold text-slate-300">{selectedTrainer.name[0]}</div>
                 </div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-tight">{selectedTrainer.name}</h2>
-                <p className="text-blue-600 font-bold uppercase tracking-widest text-[9px] mt-2 flex items-center justify-center">
+                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">{selectedTrainer.name}</h2>
+                <p className="text-brand-600 font-bold uppercase tracking-widest text-[9px] mt-2 flex items-center justify-center">
                   <Award className="h-3.5 w-3.5 mr-1.5" />
                   {selectedTrainer.specialization}
                 </p>
@@ -463,23 +463,23 @@ const Trainers = () => {
               <div className="space-y-6">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center">
                       <Briefcase className="h-3 w-3 mr-1.5" /> Experience
                     </p>
-                    <p className="text-sm font-black text-slate-900">{selectedTrainer.experience}</p>
+                    <p className="text-sm font-bold text-slate-900">{selectedTrainer.experience}</p>
                   </div>
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 flex items-center">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 flex items-center">
                       <Target className="h-3 w-3 mr-1.5" /> Rating
                     </p>
-                    <p className="text-sm font-black text-slate-900 flex items-center">
+                    <p className="text-sm font-bold text-slate-900 flex items-center">
                       {selectedTrainer.rating} <Star className="h-3 w-3 fill-amber-400 text-amber-400 ml-1.5" />
                     </p>
                   </div>
                 </div>
 
                 <div className="p-6 bg-slate-50 rounded-xl border border-slate-100">
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-3 text-center">Bio</p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-3 text-center">Bio</p>
                   <p className="text-slate-600 text-sm leading-relaxed italic text-center">
                     "{selectedTrainer.bio || "No bio provided."}"
                   </p>
@@ -487,7 +487,7 @@ const Trainers = () => {
 
                 <div className="grid grid-cols-1 gap-3">
                   <div className="flex items-center gap-3 text-xs font-bold text-slate-500 bg-white p-3 rounded-xl border border-slate-50">
-                    <Mail className="h-4 w-4 text-blue-500" />
+                    <Mail className="h-4 w-4 text-brand-500" />
                     {selectedTrainer.email}
                   </div>
                   <div className="flex items-center gap-3 text-xs font-bold text-slate-500 bg-white p-3 rounded-xl border border-slate-50">
@@ -498,7 +498,7 @@ const Trainers = () => {
               </div>
 
               <div className="mt-8">
-                <Button variant="primary" className="w-full rounded-xl py-3 bg-slate-900 font-black uppercase tracking-widest text-[10px]" onClick={() => setShowViewModal(false)}>
+                <Button variant="primary" className="w-full rounded-xl py-3 bg-slate-900 font-bold uppercase tracking-widest text-[10px]" onClick={() => setShowViewModal(false)}>
                   Close
                 </Button>
               </div>

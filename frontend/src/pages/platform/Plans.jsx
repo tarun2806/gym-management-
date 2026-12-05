@@ -32,7 +32,7 @@ export default function Plans() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold">Subscription Plans</h1>
+        <h1 className="page-title">Subscription Plans</h1>
         <button onClick={openNew} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">New plan</button>
       </div>
       {msg && <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{msg}</p>}
@@ -42,10 +42,10 @@ export default function Plans() {
         {plans.map((p) => (
           <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-start justify-between">
-              <h2 className="font-extrabold">{p.name}</h2>
+              <h2 className="font-bold">{p.name}</h2>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${p.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500"}`}>{p.status}</span>
             </div>
-            <p className="mt-2 text-2xl font-extrabold">
+            <p className="mt-2 text-2xl font-bold">
               {p.monthly_price != null && <>₹{Number(p.monthly_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/mo</span></>}
               {" "}₹{Number(p.annual_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/yr</span>
             </p>
@@ -58,9 +58,9 @@ export default function Plans() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setEditing(null)}>
+        <div className="modal-overlay" onClick={() => setEditing(null)}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-extrabold">{editing === "new" ? "New plan" : "Edit plan"}</h2>
+            <h2 className="text-lg font-bold">{editing === "new" ? "New plan" : "Edit plan"}</h2>
             <div className="mt-4 space-y-3">
               <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Plan name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />

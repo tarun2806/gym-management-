@@ -94,7 +94,7 @@ const Notifications = () => {
                     <div className="flex items-center gap-2 text-indigo-600 font-bold uppercase tracking-widest text-[10px] mb-3">
                         <Bell className="h-3.5 w-3.5" /> Notification Center
                     </div>
-                    <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight leading-none">Notifications</h1>
+                    <h1 className="text-4xl font-bold text-slate-900 tracking-tight leading-none">Notifications</h1>
                     <p className="text-slate-500 mt-4 text-lg font-medium">
                         {canSeeAny ? `${unreadCount} unread alert${unreadCount === 1 ? "" : "s"} from memberships and equipment.` : "Alerts about renewals, attendance and equipment will appear here."}
                     </p>
@@ -108,30 +108,30 @@ const Notifications = () => {
                     {["all", "unread", "membership", "equipment"].map((f) => <button
     key={f}
     onClick={() => setFilter(f)}
-    className={`h-10 px-5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all capitalize ${filter === f ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
+    className={`h-10 px-5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all capitalize ${filter === f ? "bg-white text-indigo-600 shadow-md" : "text-slate-400 hover:text-slate-900"}`}
   >
                             {f}
                         </button>)}
                 </div>}
 
-            {loading ? <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white p-16 text-center">
+            {loading ? <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white p-16 text-center">
                     <div className="animate-spin h-10 w-10 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto mb-4" />
                     <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest">Loading notifications...</p>
-                </Card> : !canSeeAny || visible.length === 0 ? <Card className="rounded-[32px] border-0 shadow-xl shadow-slate-200/40 bg-white p-10 text-center">
+                </Card> : !canSeeAny || visible.length === 0 ? <Card className="rounded-3xl border-0 shadow-xl shadow-slate-200/40 bg-white p-10 text-center">
                     <div className="mx-auto h-16 w-16 rounded-2xl bg-slate-50 text-slate-300 flex items-center justify-center mb-6">
                         <Inbox className="h-8 w-8" />
                     </div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                    <h2 className="text-xl font-bold text-slate-900 tracking-tight">
                         {items.length === 0 ? "You're all caught up" : `No ${filter} notifications`}
                     </h2>
                     <p className="text-slate-500 text-sm font-medium mt-3 max-w-md mx-auto leading-relaxed">
                         {items.length === 0 ? "New alerts about expiring memberships and equipment maintenance will show up here automatically." : "Try a different filter."}
                     </p>
                     {items.length === 0 && <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-                            {can("members.view") && <button onClick={() => navigate("/members")} className="px-6 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-all">
+                            {can("members.view") && <button onClick={() => navigate("/members")} className="px-6 py-3 bg-slate-900 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-slate-800 transition-all">
                                     View Members
                                 </button>}
-                            <button onClick={() => navigate("/")} className="px-6 py-3 bg-slate-50 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-2">
+                            <button onClick={() => navigate("/")} className="px-6 py-3 bg-slate-50 text-slate-600 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center gap-2">
                                 <CalendarClock className="h-3.5 w-3.5" /> Back to Dashboard
                             </button>
                         </div>}
@@ -150,13 +150,13 @@ const Notifications = () => {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
                                         {!n.read && <span className="h-2 w-2 rounded-full bg-indigo-500 shrink-0" />}
-                                        <p className="text-sm font-black text-slate-900 truncate">{n.title}</p>
-                                        <span className={`ml-auto shrink-0 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest ${critical ? "text-rose-600" : "text-amber-600"}`}>
+                                        <p className="text-sm font-bold text-slate-900 truncate">{n.title}</p>
+                                        <span className={`ml-auto shrink-0 inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest ${critical ? "text-rose-600" : "text-amber-600"}`}>
                                             {critical && <AlertTriangle className="h-3 w-3" />}
                                             {relTime(n.sort_ts)}
                                         </span>
                                     </div>
-                                    <p className="text-xs text-slate-500 font-medium mt-1">{n.body}</p>
+                                    <p className="text-xs page-subtitle">{n.body}</p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0 self-center">
                                     {n.read ? <Check className="h-4 w-4 text-slate-300" /> : <ArrowRight className="h-4 w-4 text-slate-400" />}

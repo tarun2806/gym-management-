@@ -143,7 +143,7 @@ const PersonalTraining = () => {
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Personal Training</h1>
+        <h1 className="page-title">Personal Training</h1>
         <div className="flex gap-2">
           <Button variant={activeTab === "packages" ? "primary" : "outline"} onClick={() => setActiveTab("packages")} icon={Dumbbell}>Packages</Button>
           <Button variant={activeTab === "sessions" ? "primary" : "outline"} onClick={() => setActiveTab("sessions")} icon={Calendar}>Sessions</Button>
@@ -156,11 +156,11 @@ const PersonalTraining = () => {
           {packages.map((pkg) => <Card key={pkg.id} className="rounded-2xl border-0 shadow-xl bg-white p-6">
               <div className="flex justify-between items-start mb-4">
                 <Dumbbell className="h-10 w-10 text-slate-900" />
-                <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${pkg.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${pkg.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                   {pkg.status}
                 </span>
               </div>
-              <h3 className="text-lg font-black text-slate-900">{pkg.name}</h3>
+              <h3 className="text-lg font-bold text-slate-900">{pkg.name}</h3>
               <p className="text-slate-500 text-sm mt-1">{pkg.description}</p>
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -187,7 +187,7 @@ const PersonalTraining = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${session.status === "completed" ? "bg-emerald-50 text-emerald-700" : session.status === "cancelled" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
+                <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${session.status === "completed" ? "bg-emerald-50 text-emerald-700" : session.status === "cancelled" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
                   {session.status}
                 </span>
                 {session.status === "scheduled" && <Button variant="primary" size="sm" onClick={() => handleCompleteSession(session)} icon={CheckCircle}>Complete</Button>}
@@ -195,7 +195,7 @@ const PersonalTraining = () => {
             </Card>)}
         </div>}
 
-      {showPackageModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showPackageModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Add PT Package</h2>
@@ -214,7 +214,7 @@ const PersonalTraining = () => {
           </Card>
         </div>}
 
-      {showSessionModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showSessionModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Schedule Session</h2>

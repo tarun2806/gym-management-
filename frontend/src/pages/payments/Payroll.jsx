@@ -115,7 +115,7 @@ const Payroll = () => {
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Payroll</h1>
+        <h1 className="page-title">Payroll</h1>
         <Button variant="primary" icon={Plus} onClick={() => setShowAddModal(true)}>Add Payroll Entry</Button>
       </div>
 
@@ -129,7 +129,7 @@ const Payroll = () => {
                   <p className="text-xs text-slate-500">{entry.employee_type} • {entry.period_start} to {entry.period_end}</p>
                 </div>
               </div>
-              <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase ${entry.status === "paid" ? "bg-emerald-50 text-emerald-700" : entry.status === "processed" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
+              <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase ${entry.status === "paid" ? "bg-emerald-50 text-emerald-700" : entry.status === "processed" ? "bg-brand-50 text-brand-700" : "bg-amber-50 text-amber-700"}`}>
                 {entry.status}
               </span>
             </div>
@@ -158,7 +158,7 @@ const Payroll = () => {
           </Card>)}
       </div>
 
-      {showAddModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      {showAddModal && <div className="modal-overlay">
           <Card className="max-w-lg w-full p-6 rounded-2xl bg-white">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold">Add Payroll Entry</h2>

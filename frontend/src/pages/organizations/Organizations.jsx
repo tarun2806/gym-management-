@@ -161,8 +161,8 @@ const Organizations = () => {
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Organizations</h1>
-          <p className="text-slate-500 mt-1 text-sm sm:text-base">Manage gym organizations.</p>
+          <h1 className="page-title">Organizations</h1>
+          <p className="page-subtitle">Manage gym organizations.</p>
         </div>
         {user?.platformAdmin && <Button variant="primary" className="rounded-xl bg-slate-900 hover:bg-black px-6 h-10 border-0 shadow-md text-sm" icon={Plus} onClick={() => setShowAddModal(true)}>
             Add Organization
@@ -194,7 +194,7 @@ const Organizations = () => {
                 </div>
               </div>
 
-              <h3 className="text-xl font-black text-slate-900 tracking-tight">{org.name}</h3>
+              <h3 className="text-xl font-bold text-slate-900 tracking-tight">{org.name}</h3>
               <p className="text-slate-500 text-xs font-medium mt-1">{org.settings?.gym_name || org.name}</p>
 
               <div className="mt-4 space-y-2">
@@ -209,7 +209,7 @@ const Organizations = () => {
               </div>
 
               <div className="mt-4 pt-4 border-t border-slate-50 flex justify-between items-center">
-                <span className={`px-2 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${org.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                <span className={`px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${org.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
                   {org.status}
                 </span>
                 <span className="text-[10px] text-slate-400 font-bold">
@@ -220,7 +220,7 @@ const Organizations = () => {
           </Card>)}
       </div>
 
-      {showAddModal && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+      {showAddModal && <div className="modal-overlay">
           <Card className="max-w-2xl w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8">
               <div className="flex justify-between items-start mb-6">
@@ -240,7 +240,7 @@ const Organizations = () => {
                     <input
     type="text"
     required
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.name}
     onChange={(e) => setNewOrg({ ...newOrg, name: e.target.value })}
   />
@@ -249,7 +249,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Gym Name</label>
                     <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.gym_name}
     onChange={(e) => setNewOrg({ ...newOrg, gym_name: e.target.value })}
   />
@@ -257,7 +257,7 @@ const Organizations = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 ml-1">Subscription Tier</label>
                     <select
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all appearance-none"
     value={newOrg.subscription_tier}
     onChange={(e) => setNewOrg({ ...newOrg, subscription_tier: e.target.value })}
   >
@@ -269,7 +269,7 @@ const Organizations = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 ml-1">Status</label>
                     <select
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all appearance-none"
     value={newOrg.status}
     onChange={(e) => setNewOrg({ ...newOrg, status: e.target.value })}
   >
@@ -282,7 +282,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Max Branches</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.max_branches}
     onChange={(e) => setNewOrg({ ...newOrg, max_branches: parseInt(e.target.value) })}
   />
@@ -291,7 +291,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Max Members</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.max_members}
     onChange={(e) => setNewOrg({ ...newOrg, max_members: parseInt(e.target.value) })}
   />
@@ -300,7 +300,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Address</label>
                     <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.address}
     onChange={(e) => setNewOrg({ ...newOrg, address: e.target.value })}
   />
@@ -309,7 +309,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Phone</label>
                     <input
     type="tel"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.phone}
     onChange={(e) => setNewOrg({ ...newOrg, phone: e.target.value })}
   />
@@ -318,7 +318,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Capacity</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={newOrg.capacity}
     onChange={(e) => setNewOrg({ ...newOrg, capacity: parseInt(e.target.value) })}
   />
@@ -334,7 +334,7 @@ const Organizations = () => {
           </Card>
         </div>}
 
-      {showEditModal && selectedOrg && <div className="fixed inset-0 bg-slate-900/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-300">
+      {showEditModal && selectedOrg && <div className="modal-overlay">
           <Card className="max-w-2xl w-full p-0 rounded-2xl border-0 shadow-2xl bg-white overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 md:p-8">
               <div className="flex justify-between items-start mb-6">
@@ -354,7 +354,7 @@ const Organizations = () => {
                     <input
     type="text"
     required
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.name}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, name: e.target.value })}
   />
@@ -363,7 +363,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Gym Name</label>
                     <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.settings?.gym_name || ""}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, settings: { ...selectedOrg.settings, gym_name: e.target.value } })}
   />
@@ -371,7 +371,7 @@ const Organizations = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 ml-1">Subscription Tier</label>
                     <select
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all appearance-none"
     value={selectedOrg.subscription_tier}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, subscription_tier: e.target.value })}
   >
@@ -383,7 +383,7 @@ const Organizations = () => {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 ml-1">Status</label>
                     <select
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all appearance-none"
     value={selectedOrg.status}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, status: e.target.value })}
   >
@@ -396,7 +396,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Max Branches</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.max_branches}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, max_branches: parseInt(e.target.value) })}
   />
@@ -405,7 +405,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Max Members</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.max_members}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, max_members: parseInt(e.target.value) })}
   />
@@ -414,7 +414,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Address</label>
                     <input
     type="text"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.settings?.address || ""}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, settings: { ...selectedOrg.settings, address: e.target.value } })}
   />
@@ -423,7 +423,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Phone</label>
                     <input
     type="tel"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.settings?.phone || ""}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, settings: { ...selectedOrg.settings, phone: e.target.value } })}
   />
@@ -432,7 +432,7 @@ const Organizations = () => {
                     <label className="text-xs font-bold text-slate-700 ml-1">Capacity</label>
                     <input
     type="number"
-    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all"
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-brand-50 outline-none text-sm transition-all"
     value={selectedOrg.settings?.capacity || 50}
     onChange={(e) => setSelectedOrg({ ...selectedOrg, settings: { ...selectedOrg.settings, capacity: parseInt(e.target.value) } })}
   />
