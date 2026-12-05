@@ -65,6 +65,13 @@ const RoleHome = () => {
     </Layout>
   );
 };
+const ConfigErrorBanner = () => {
+  const { configError } = useAuth();
+  if (!configError) return null;
+  return <div className="fixed inset-x-0 top-0 z-[100] bg-red-600 px-4 py-2 text-center text-sm font-medium text-white">
+      {configError}
+    </div>;
+};
 const HomeOrApp = () => {
   const { user, isLoading } = useAuth();
   if (isLoading) return <PageFallback />;
@@ -74,6 +81,7 @@ function App() {
   return <AuthProvider>
       <OrganizationProvider>
         <ToastProvider>
+          <ConfigErrorBanner />
           <Router>
             <ErrorBoundary>
               <Suspense fallback={<PageFallback />}>

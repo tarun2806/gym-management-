@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import { auth } from "../lib/firebase";
+import { auth, firebaseConfigError } from "../lib/firebase";
 import { api } from "../lib/api";
 import {
   signInWithEmailAndPassword,
@@ -45,6 +45,7 @@ const AuthContext = createContext(void 0);
 const DISABLED_STATUSES = /* @__PURE__ */ new Set(["inactive", "suspended"]);
 const isAccountDisabled = (status) => typeof status === "string" && DISABLED_STATUSES.has(status);
 const DISABLED_MESSAGE = "This account has been disabled. Contact an administrator.";
+const CONFIG_ERROR = "Sign-in is unavailable: this deployment is missing its Firebase configuration. Please contact support.";
 const UNVERIFIED_MESSAGE = "Please verify your email address before signing in. Check your inbox for the verification link.";
 const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -103,6 +104,10 @@ const AuthProvider = ({ children }) => {
     const watchdog = setTimeout(() => {
       if (!cancelled) setIsLoading(false);
     }, 8000);
+    if (!auth) {
+      setIsLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         const mappedUser = await mapUser(fbUser);
@@ -133,7 +138,7 @@ const AuthProvider = ({ children }) => {
   useEffect(() => {
     let lastRefresh = 0;
     const refreshOnFocus = async () => {
-      const current = auth.currentUser;
+      const current = auth?.currentUser;
       if (!current) return;
       const now = Date.now();
       if (now - lastRefresh < 5 * 60 * 1e3) return;
@@ -154,6 +159,7 @@ const AuthProvider = ({ children }) => {
     return () => window.removeEventListener("focus", refreshOnFocus);
   }, []);
   const login = async (email, password) => {
+    if (!auth) return { ok: false, error: CONFIG_ERROR };
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       try { await cred.user.reload(); } catch { /* use cached claims */ }
@@ -189,6 +195,7 @@ const AuthProvider = ({ children }) => {
     }
   };
   const signUp = async (email, password) => {
+    if (!auth) return { ok: false, error: CONFIG_ERROR };
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await sendEmailVerification(userCredential.user);
@@ -204,6 +211,7 @@ const AuthProvider = ({ children }) => {
     }
   };
   const signInWithGoogle = async () => {
+    if (!auth) return { ok: false, error: CONFIG_ERROR };
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
@@ -227,6 +235,7 @@ const AuthProvider = ({ children }) => {
     }
   };
   const resetPassword = async (email) => {
+    if (!auth) return { ok: false, error: CONFIG_ERROR };
     try {
       await sendPasswordResetEmail(auth, email);
       return ok;
@@ -238,7 +247,7 @@ const AuthProvider = ({ children }) => {
     }
   };
   const logout = async () => {
-    await signOut(auth);
+    if (auth) await signOut(auth);
     setUser(null);
     setIsAuthenticated(false);
   };
@@ -254,8 +263,8 @@ const AuthProvider = ({ children }) => {
   // Re-check Firebase's authoritative verification state (user returns from
   // the email link) and refresh profile + auth state.
   const refreshVerification = async () => {
-    const fbUser = auth.currentUser;
-    if (!fbUser) return { ok: false, error: "Not signed in." };
+    const fbUser = auth?.currentUser;
+    if (!fbUser) return { ok: false, error: auth ? "Not signed in." : CONFIG_ERROR };
     try {
       await fbUser.reload();
       await fbUser.getIdToken(true);
@@ -271,8 +280,8 @@ const AuthProvider = ({ children }) => {
     }
   };
   const resendVerification = async () => {
-    const fbUser = auth.currentUser;
-    if (!fbUser) return { ok: false, error: "Not signed in." };
+    const fbUser = auth?.currentUser;
+    if (!fbUser) return { ok: false, error: auth ? "Not signed in." : CONFIG_ERROR };
     try {
       await sendEmailVerification(fbUser);
       return ok;
@@ -284,6 +293,7 @@ const AuthProvider = ({ children }) => {
     user,
     isAuthenticated,
     isLoading,
+    configError: firebaseConfigError,
     login,
     signUp,
     signInWithGoogle,
