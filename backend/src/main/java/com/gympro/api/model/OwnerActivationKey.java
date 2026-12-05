@@ -14,6 +14,8 @@ public class OwnerActivationKey {
     @Column(name = "redeemed_by") private String redeemedBy;
     @Column(name = "redeemed_at") private Instant redeemedAt;
     @Column(name = "revoked_at") private Instant revokedAt;
+    /** Normalized applicant email for request-scoped keys; NULL = legacy any-email key. */
+    @Column(name = "intended_email", length = 160) private String intendedEmail;
     @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();
 
     public String getId() { return id; } public void setId(String v) { id = v; }
@@ -24,5 +26,6 @@ public class OwnerActivationKey {
     public String getRedeemedBy() { return redeemedBy; } public void setRedeemedBy(String v) { redeemedBy = v; }
     public Instant getRedeemedAt() { return redeemedAt; } public void setRedeemedAt(Instant v) { redeemedAt = v; }
     public Instant getRevokedAt() { return revokedAt; } public void setRevokedAt(Instant v) { revokedAt = v; }
+    public String getIntendedEmail() { return intendedEmail; } public void setIntendedEmail(String v) { intendedEmail = v; }
     public Instant getCreatedAt() { return createdAt; } public void setCreatedAt(Instant v) { createdAt = v; }
 }

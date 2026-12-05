@@ -181,6 +181,10 @@ public class PlatformAdminController {
         p.setName(str(body, "name"));
         p.setDescription(str(body, "description"));
         p.setAnnualPrice(new java.math.BigDecimal(String.valueOf(body.getOrDefault("annual_price", "0"))));
+        if (body.get("monthly_price") != null && !String.valueOf(body.get("monthly_price")).isBlank()) {
+            p.setMonthlyPrice(new java.math.BigDecimal(String.valueOf(body.get("monthly_price"))));
+        }
+        p.setCode(str(body, "code"));
         p.setCurrency(strOr(body, "currency", "INR"));
         p.setBillingInterval(strOr(body, "billing_interval", "YEARLY"));
         p.setDurationDays(intVal(body, "duration_days", 365));
@@ -208,6 +212,12 @@ public class PlatformAdminController {
         if (body.containsKey("description")) p.setDescription(str(body, "description"));
         if (body.containsKey("annual_price"))
             p.setAnnualPrice(new java.math.BigDecimal(String.valueOf(body.get("annual_price"))));
+        if (body.containsKey("monthly_price")) {
+            Object mp = body.get("monthly_price");
+            p.setMonthlyPrice(mp == null || String.valueOf(mp).isBlank()
+                    ? null : new java.math.BigDecimal(String.valueOf(mp)));
+        }
+        if (body.containsKey("code")) p.setCode(str(body, "code"));
         if (body.containsKey("currency")) p.setCurrency(str(body, "currency"));
         if (body.containsKey("duration_days")) p.setDurationDays(intVal(body, "duration_days", p.getDurationDays()));
         if (body.containsKey("trial_eligible")) p.setTrialEligible(Boolean.TRUE.equals(body.get("trial_eligible")));

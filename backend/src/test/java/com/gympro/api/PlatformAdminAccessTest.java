@@ -3,6 +3,8 @@ package com.gympro.api;
 import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.OwnerActivationKey;
 import com.gympro.api.model.User;
+import com.gympro.api.onboarding.ActivationRequestAdminService;
+import com.gympro.api.onboarding.PlatformActivationRequestController;
 import com.gympro.api.platform.PlatformAdminController;
 import com.gympro.api.repository.*;
 import com.gympro.api.security.AppUserPrincipal;
@@ -31,6 +33,13 @@ class PlatformAdminAccessTest {
     private UserRepository userRepo;
     private SystemLogRepository logRepo;
     private PlatformAdminController controller;
+    private PlatformActivationRequestController activationRequests;
+
+    private OrgContextService orgContext() {
+        return new OrgContextService(mock(OrganizationMembershipRepository.class),
+                mock(BranchRepository.class), mock(OrganizationRepository.class),
+                mock(OrganizationSubscriptionRepository.class), mock(SubscriptionService.class));
+    }
 
     private void login(String uid, boolean platformAdmin) {
         var p = new AppUserPrincipal(uid, "u@x.com", List.of());
@@ -47,14 +56,14 @@ class PlatformAdminAccessTest {
         keyRepo = mock(OwnerActivationKeyRepository.class);
         userRepo = mock(UserRepository.class);
         logRepo = mock(SystemLogRepository.class);
-        controller = new PlatformAdminController(keyRepo, userRepo, logRepo,
-                new OrgContextService(mock(OrganizationMembershipRepository.class),
-                        mock(BranchRepository.class), mock(OrganizationRepository.class),
-                        mock(OrganizationSubscriptionRepository.class), mock(SubscriptionService.class)),
+        OrgContextService ctx = orgContext();
+        controller = new PlatformAdminController(keyRepo, userRepo, logRepo, ctx,
                 mock(OrganizationRepository.class), mock(OrganizationMembershipRepository.class),
                 mock(BranchRepository.class), mock(OrganizationSubscriptionRepository.class),
                 mock(SubscriptionPlanRepository.class), mock(SubscriptionPaymentRepository.class),
                 mock(SubscriptionEventRepository.class), mock(SubscriptionService.class));
+        activationRequests = new PlatformActivationRequestController(
+                mock(ActivationRequestAdminService.class), ctx, userRepo);
     }
 
     @AfterEach
@@ -80,6 +89,30 @@ class PlatformAdminAccessTest {
     @Test
     void unauthenticatedDenied() {
         var ex = assertThrows(ResponseStatusException.class, controller::listKeys);
+        assertEquals(401, ex.getStatusCode().value());
+    }
+
+    @Test
+    void activationRequestsRequirePlatformAdmin() {
+        // Non-admin authenticated user → 403 on every activation-request endpoint.
+        login("owner-uid", false);
+        for (var call : List.<Runnable>of(
+                () -> activationRequests.list(null, null, 0, 20),
+                () -> activationRequests.stats(),
+                () -> activationRequests.detail("r1"),
+                () -> activationRequests.update("r1", Map.of()),
+                () -> activationRequests.markContacted("r1"),
+                () -> activationRequests.issueKey("r1"),
+                () -> activationRequests.markKeySent("r1"))) {
+            var ex = assertThrows(ResponseStatusException.class, call::run);
+            assertEquals(403, ex.getStatusCode().value());
+        }
+    }
+
+    @Test
+    void activationRequestsUnauthenticatedDenied() {
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> activationRequests.list(null, null, 0, 20));
         assertEquals(401, ex.getStatusCode().value());
     }
 

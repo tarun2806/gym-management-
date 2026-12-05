@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { platformService } from "../../lib/services";
 
-const empty = { name: "", description: "", annual_price: "", currency: "INR", duration_days: 365, trial_eligible: true, features: "", status: "active" };
+const empty = { name: "", description: "", monthly_price: "", annual_price: "", currency: "INR", duration_days: 365, trial_eligible: true, features: "", status: "active" };
 
 export default function Plans() {
   const [plans, setPlans] = useState(null);
@@ -16,7 +16,7 @@ export default function Plans() {
   const openNew = () => { setEditing("new"); setForm(empty); setErr(null); };
   const openEdit = (p) => {
     setEditing(p.id);
-    setForm({ name: p.name, description: p.description || "", annual_price: p.annual_price, currency: p.currency || "INR", duration_days: p.duration_days ?? 365, trial_eligible: p.trial_eligible !== false, features: p.features || "", status: p.status || "active" });
+    setForm({ name: p.name, description: p.description || "", monthly_price: p.monthly_price ?? "", annual_price: p.annual_price, currency: p.currency || "INR", duration_days: p.duration_days ?? 365, trial_eligible: p.trial_eligible !== false, features: p.features || "", status: p.status || "active" });
   };
 
   const save = async () => {
@@ -45,7 +45,10 @@ export default function Plans() {
               <h2 className="font-extrabold">{p.name}</h2>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${p.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-500"}`}>{p.status}</span>
             </div>
-            <p className="mt-2 text-2xl font-extrabold">₹{Number(p.annual_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/yr</span></p>
+            <p className="mt-2 text-2xl font-extrabold">
+              {p.monthly_price != null && <>₹{Number(p.monthly_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/mo</span></>}
+              {" "}₹{Number(p.annual_price).toLocaleString("en-IN")}<span className="text-sm font-semibold text-slate-400">/yr</span>
+            </p>
             <p className="mt-1 text-xs text-slate-400">{p.currency} · {p.billing_interval} · {p.duration_days} days{p.trial_eligible ? " · trial eligible" : ""}</p>
             {p.description && <p className="mt-2 text-sm text-slate-500">{p.description}</p>}
             <button onClick={() => openEdit(p)} className="mt-4 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50">Edit</button>
@@ -62,6 +65,7 @@ export default function Plans() {
               <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Plan name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               <input className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               <div className="grid grid-cols-2 gap-3">
+                <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Monthly price (INR, optional)" type="number" min="0" value={form.monthly_price} onChange={(e) => setForm({ ...form, monthly_price: e.target.value })} />
                 <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Annual price (INR)" type="number" min="0" value={form.annual_price} onChange={(e) => setForm({ ...form, annual_price: e.target.value })} />
                 <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Duration days" type="number" value={form.duration_days} onChange={(e) => setForm({ ...form, duration_days: e.target.value })} />
               </div>

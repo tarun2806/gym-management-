@@ -20,6 +20,7 @@ public class SubscriptionPayment {
     @Column(name = "razorpay_order_id", length = 120, unique = true) private String razorpayOrderId;
     @Column(name = "razorpay_payment_id", length = 120, unique = true) private String razorpayPaymentId;
     @Column(nullable = false, length = 30) private String purpose = "subscription";
+    @Column(name = "billing_interval", length = 20) private String billingInterval;
     @Column(name = "period_start") private Instant periodStart;
     @Column(name = "period_end") private Instant periodEnd;
     @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();

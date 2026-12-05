@@ -64,6 +64,22 @@ class PublicApiSecurityTest {
     }
 
     @Test
+    void onboardingSubmitDoesNotRequireAuthentication() throws Exception {
+        // Empty body reaches validation → 400 proves the route is public;
+        // 401 would mean the security chain rejected it first.
+        mvc.perform(post("/api/onboarding-requests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void platformApisRemainProtected() throws Exception {
+        mvc.perform(get("/api/platform/activation-keys"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void healthTomcat() {
         ResponseEntity<String> r = rest.getForEntity("/api/health", String.class);
         assertEquals(HttpStatus.OK, r.getStatusCode());

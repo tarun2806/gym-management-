@@ -9,4 +9,6 @@ public interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPl
     List<SubscriptionPlan> findByStatus(String status);
     List<SubscriptionPlan> findAllByOrderByCreatedAtDesc();
     Optional<SubscriptionPlan> findFirstByStatusOrderByCreatedAtAsc(String status);
+    Optional<SubscriptionPlan> findByCode(String code);
+    Optional<SubscriptionPlan> findByNameIgnoreCase(String name);
 }

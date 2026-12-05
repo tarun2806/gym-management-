@@ -30,21 +30,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int maxRequests;
     private final long windowSeconds;
     private final String trustedProxies;
+    // Stricter policy for the unauthenticated public intake endpoint.
+    private final int onboardingMaxRequests;
+    private final long onboardingWindowSeconds;
 
     public RateLimitFilter(
             @Value("${app.ratelimit.max-requests:20}") int maxRequests,
             @Value("${app.ratelimit.window-seconds:60}") long windowSeconds,
-            @Value("${app.ratelimit.trusted-proxies:}") String trustedProxies) {
+            @Value("${app.ratelimit.trusted-proxies:}") String trustedProxies,
+            @Value("${app.ratelimit.onboarding.max-requests:5}") int onboardingMaxRequests,
+            @Value("${app.ratelimit.onboarding.window-seconds:3600}") long onboardingWindowSeconds) {
         this.maxRequests = maxRequests;
         this.windowSeconds = windowSeconds;
         this.trustedProxies = trustedProxies;
+        this.onboardingMaxRequests = onboardingMaxRequests;
+        this.onboardingWindowSeconds = onboardingWindowSeconds;
     }
 
     private static final String[] LIMITED = {
             "/api/owner/validate-key", "/api/owner/register",
             "/api/member-invitations/redeem",
-            "/api/payments/gateway/verify"
+            "/api/payments/gateway/verify",
+            "/api/onboarding-requests"
     };
+
+    private static final String ONBOARDING_PATH = "/api/onboarding-requests";
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
@@ -53,16 +63,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
             chain.doFilter(req, res);
             return;
         }
+        boolean onboarding = req.getRequestURI().equals(ONBOARDING_PATH);
+        int limit = onboarding ? onboardingMaxRequests : maxRequests;
+        long window = onboarding ? onboardingWindowSeconds : windowSeconds;
         String key = clientIp(req) + "|" + req.getRequestURI();
         Instant now = Instant.now();
         Bucket b = buckets.compute(key, (k, old) -> {
-            if (old == null || old.windowStart().plusSeconds(windowSeconds).isBefore(now)) {
+            if (old == null || old.windowStart().plusSeconds(window).isBefore(now)) {
                 return new Bucket(new AtomicInteger(0), now);
             }
             return old;
         });
-        if (b.count().incrementAndGet() > maxRequests) {
-            long retryAfter = windowSeconds - java.time.Duration.between(b.windowStart(), now).getSeconds();
+        if (b.count().incrementAndGet() > limit) {
+            long retryAfter = window - java.time.Duration.between(b.windowStart(), now).getSeconds();
             res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             res.setHeader("Retry-After", String.valueOf(Math.max(1, retryAfter)));
             res.setContentType("application/json");

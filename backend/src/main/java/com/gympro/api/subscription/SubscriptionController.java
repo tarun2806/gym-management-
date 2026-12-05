@@ -28,7 +28,6 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Owner-facing subscription APIs. The organization is always resolved from
@@ -129,22 +128,35 @@ public class SubscriptionController {
         SubscriptionPlan plan = planRepo.findById(planId)
                 .filter(p -> "active".equals(p.getStatus()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "plan not found"));
+        // Billing interval is explicit; amount always comes from the plan
+        // record server-side — never from the request body.
+        String interval = strOr(body, "interval", SubscriptionService.INTERVAL_ANNUAL).toUpperCase();
+        if (!SubscriptionService.isValidInterval(interval)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "interval must be MONTHLY or ANNUAL");
+        }
+        BigDecimal price;
+        try {
+            price = SubscriptionService.priceForInterval(plan, interval);
+        } catch (ResponseStatusException e) {
+            throw e;
+        }
         try {
             JSONObject options = new JSONObject();
-            // Amount is server-side from the plan — never client input.
-            options.put("amount", plan.getAnnualPrice().movePointRight(2).intValueExact());
+            options.put("amount", price.movePointRight(2).intValueExact());
             options.put("currency", plan.getCurrency());
             JSONObject notes = new JSONObject();
             notes.put("org_id", orgId);
             notes.put("plan_id", plan.getId());
+            notes.put("billing_interval", interval);
             notes.put("purpose", "subscription");
             options.put("notes", notes);
             Order order = razorpay.orders.create(options);
             String orderId = order.get("id");
             subscriptionService.recordPendingPayment(orgId, plan.getId(), orderId,
-                    plan.getAnnualPrice(), plan.getCurrency());
-            return Map.of("order_id", orderId, "amount", plan.getAnnualPrice(),
-                    "currency", plan.getCurrency(), "plan_id", plan.getId());
+                    price, plan.getCurrency(), interval);
+            return Map.of("order_id", orderId, "amount", price,
+                    "currency", plan.getCurrency(), "plan_id", plan.getId(),
+                    "interval", interval);
         } catch (RazorpayException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Order creation failed");
         }
@@ -190,9 +202,11 @@ public class SubscriptionController {
         }
         String planId = pending.getPlanId();
         if (planId == null) planId = str(body, "plan_id");
+        String interval = pending.getBillingInterval() != null
+                ? pending.getBillingInterval() : SubscriptionService.INTERVAL_ANNUAL;
         var holder = new SubscriptionService.BigDecimalHolder(pending.getAmount(), pending.getCurrency());
         subscriptionService.activatePaidSubscription(orgId, planId, orderId, paymentId,
-                holder, orgContext.principal().uid());
+                holder, orgContext.principal().uid(), interval);
         return Map.of("status", "activated");
     }
 
@@ -223,5 +237,10 @@ public class SubscriptionController {
     private static String str(Map<String, Object> b, String k) {
         Object v = b.get(k);
         return v != null ? v.toString() : null;
+    }
+
+    private static String strOr(Map<String, Object> b, String k, String def) {
+        String v = str(b, k);
+        return v != null && !v.isBlank() ? v : def;
     }
 }

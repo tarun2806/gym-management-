@@ -17,6 +17,8 @@ const PlatformDashboard = lazy(() => import("./pages/platform/PlatformDashboard"
 const PlatformOrganizations = lazy(() => import("./pages/platform/Organizations"));
 const PlatformPlans = lazy(() => import("./pages/platform/Plans"));
 const PlatformActivationKeys = lazy(() => import("./pages/platform/ActivationKeys"));
+const PlatformEnquiries = lazy(() => import("./pages/platform/Enquiries"));
+const PlatformActivationRequests = lazy(() => import("./pages/platform/ActivationRequests"));
 const Subscription = lazy(() => import("./pages/subscription/Subscription"));
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { OrganizationProvider, useOrganization } from "./contexts/OrganizationContext";
@@ -104,6 +106,8 @@ function App() {
                     <Route path="organizations" element={<PlatformOrganizations />} />
                     <Route path="plans" element={<PlatformPlans />} />
                     <Route path="activation-keys" element={<PlatformActivationKeys />} />
+                    <Route path="enquiries" element={<PlatformEnquiries />} />
+                    <Route path="activation-requests" element={<PlatformActivationRequests />} />
                   </Route>
 
                   <Route element={<ProtectedRoute>

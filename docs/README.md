@@ -17,9 +17,22 @@ Root [`README.md`](../README.md) is the entry point — overview, stack, setup, 
 - [Production deployment runbook](release/PRODUCTION_DEPLOYMENT_RUNBOOK.md)
 - [Rollback & recovery](release/ROLLBACK_AND_RECOVERY_PLAN.md)
 - [DB backup/restore runbook](release/DATABASE_BACKUP_AND_RESTORE_RUNBOOK.md)
+- [Round 17 final regression](release/ROUND_17_FINAL_REGRESSION_REPORT.md) — contact enquiries + activation-request verification verdict
+- [Datasource safety](release/DATASOURCE_ENVIRONMENT_SAFETY_REPORT.md) — prod/local isolation hardening
+- [Flyway V12 recovery](release/PRODUCTION_FLYWAY_V12_RECOVERY_REPORT.md) — failed prod migration repair
 - [TiDB disaster recovery](operations/TIDB_DISASTER_RECOVERY_RUNBOOK.md)
 - [Credential rotation](security/CREDENTIAL_ROTATION_CHECKLIST.md)
 - [SMTP setup](operations/SMTP_SETUP_AND_VERIFICATION.md)
+- [Subscription & billing design](product/SUBSCRIPTION_BILLING_DESIGN.md) — Round 17 Subphase A: INR, 30-day trial, 3-day grace, monthly+annual (design only)
+- [Request-based onboarding design](product/REQUEST_BASED_ONBOARDING_DESIGN.md) — Round 17 Subphase A: contact form → admin approval → activation key (design only)
+- [Platform pricing & entitlements](product/PLATFORM_PRICING_AND_ENTITLEMENTS.md) — approved INR plans (Starter/Pro/Enterprise), V12 schema, idempotent seed
+- [Contact enquiries workflow](product/CONTACT_ENQUIRIES_WORKFLOW.md) — Round 17 Phases B–F: unified request model, admin workflow, conversion
+- [Activation request admin workflow](product/ACTIVATION_REQUEST_ADMIN_WORKFLOW.md) — Round 18 Phase A design: request admin APIs, email-bound keys, redemption→COMPLETED hook
+- [Round 18 Phase B backend](release/ROUND_18_PHASE_B_BACKEND_REPORT.md) — activation-request admin APIs implemented (no key issuance yet)
+- [Round 18 Phase C key issuance](release/ROUND_18_PHASE_C_KEY_ISSUANCE_REPORT.md) — V14 email-bound keys, issue-key API, redemption→COMPLETED hook
+- [Round 18 Phase D frontend](release/ROUND_18_PHASE_D_FRONTEND_REPORT.md) — /platform/activation-requests admin UI with one-time key issuance
+- [Round 18 Phase E delivery](release/ROUND_18_PHASE_E_MANUAL_DELIVERY_REPORT.md) — manual key email draft + mark-key-sent endpoint
+- [Round 18 final regression](release/ROUND_18_FINAL_REGRESSION_REPORT.md) — full activation-lifecycle audit, verdict CONDITIONAL PASS
 
 ## Feature & integration references
 - [API integration matrix](integration/API_INTEGRATION_MATRIX.md)

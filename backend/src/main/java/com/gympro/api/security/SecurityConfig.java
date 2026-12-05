@@ -38,6 +38,7 @@ public class SecurityConfig {
                         new AntPathRequestMatcher("/api/health"),
                         new AntPathRequestMatcher("/api/subscription/plans"),
                         new AntPathRequestMatcher("/api/owner/validate-key"),
+                        new AntPathRequestMatcher("/api/onboarding-requests", "POST"),
                         new AntPathRequestMatcher("/api/payments/gateway/webhook"),
                         new AntPathRequestMatcher("/api/webhooks/**"),
                         new AntPathRequestMatcher("/**", "OPTIONS")))

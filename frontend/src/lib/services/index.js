@@ -199,7 +199,32 @@ const platformService = {
   updatePlan: (id, data) => api(`/api/platform/subscription-plans/${id}`, { method: "PUT", body: data }),
   activationKeys: () => api("/api/platform/activation-keys"),
   createActivationKey: (label) => api("/api/platform/activation-keys", { method: "POST", body: { label } }),
-  revokeActivationKey: (id) => api(`/api/platform/activation-keys/${id}/revoke`, { method: "POST" })
+  revokeActivationKey: (id) => api(`/api/platform/activation-keys/${id}/revoke`, { method: "POST" }),
+  enquiryStats: () => api("/api/platform/enquiries/stats"),
+  enquiries: ({ status, q, page = 0, size = 20 } = {}) => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) params.set("status", status);
+    if (q && q.trim()) params.set("q", q.trim());
+    return api(`/api/platform/enquiries?${params}`);
+  },
+  enquiry: (id) => api(`/api/platform/enquiries/${id}`),
+  updateEnquiry: (id, data) => api(`/api/platform/enquiries/${id}`, { method: "PATCH", body: data }),
+  markEnquiryContacted: (id) => api(`/api/platform/enquiries/${id}/mark-contacted`, { method: "POST" }),
+  convertEnquiry: (id) => api(`/api/platform/enquiries/${id}/convert`, { method: "POST" }),
+  activationRequestStats: () => api("/api/platform/activation-requests/stats"),
+  activationRequests: ({ status, q, page = 0, size = 20 } = {}) => {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (q) params.set("q", q);
+    params.set("page", page);
+    params.set("size", size);
+    return api(`/api/platform/activation-requests?${params}`);
+  },
+  activationRequest: (id) => api(`/api/platform/activation-requests/${id}`),
+  updateActivationRequest: (id, data) => api(`/api/platform/activation-requests/${id}`, { method: "PATCH", body: data }),
+  markActivationRequestContacted: (id) => api(`/api/platform/activation-requests/${id}/mark-contacted`, { method: "POST" }),
+  issueActivationKey: (id) => api(`/api/platform/activation-requests/${id}/issue-key`, { method: "POST" }),
+  markActivationKeySent: (id) => api(`/api/platform/activation-requests/${id}/mark-key-sent`, { method: "POST" })
 };
 
 const memberPortalService = {

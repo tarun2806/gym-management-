@@ -30,6 +30,10 @@ public class SubscriptionService {
 
     public static final int TRIAL_DAYS = 14;
     public static final int SUBSCRIPTION_DAYS = 365;
+    /** Monthly billing period — 30 days, documented approximation of a calendar month. */
+    public static final int MONTHLY_DURATION_DAYS = 30;
+    public static final String INTERVAL_MONTHLY = "MONTHLY";
+    public static final String INTERVAL_ANNUAL = "ANNUAL";
 
     private final OrganizationSubscriptionRepository subRepo;
     private final SubscriptionPlanRepository planRepo;
@@ -101,6 +105,16 @@ public class SubscriptionService {
                                                          String razorpayPaymentId,
                                                          BigDecimalHolder amountHolder,
                                                          String actorId) {
+        return activatePaidSubscription(orgId, planId, razorpayOrderId, razorpayPaymentId,
+                amountHolder, actorId, INTERVAL_ANNUAL);
+    }
+
+    @Transactional
+    public SubscriptionPayment activatePaidSubscription(String orgId, String planId,
+                                                         String razorpayOrderId,
+                                                         String razorpayPaymentId,
+                                                         BigDecimalHolder amountHolder,
+                                                         String actorId, String billingInterval) {
         // Lock the subscription row to serialize concurrent activations.
         OrganizationSubscription s = subRepo.findByOrganizationIdForUpdate(orgId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no subscription"));
@@ -120,15 +134,17 @@ public class SubscriptionService {
         p.setStatus("completed");
         p.setRazorpayOrderId(razorpayOrderId);
         p.setRazorpayPaymentId(razorpayPaymentId);
+        p.setBillingInterval(billingInterval);
         p.setPurpose("subscription");
 
+        int durationDays = durationDaysFor(billingInterval, plan);
         Instant now = Instant.now();
         Instant newEnd;
         String eff = effectiveStatus(s, now);
         if ("ACTIVE".equals(eff) && s.getSubscriptionEnd() != null && s.getSubscriptionEnd().isAfter(now)) {
-            newEnd = s.getSubscriptionEnd().plus(SUBSCRIPTION_DAYS, ChronoUnit.DAYS);
+            newEnd = s.getSubscriptionEnd().plus(durationDays, ChronoUnit.DAYS);
         } else {
-            newEnd = now.plus(SUBSCRIPTION_DAYS, ChronoUnit.DAYS);
+            newEnd = now.plus(durationDays, ChronoUnit.DAYS);
         }
         Instant periodStart = "ACTIVE".equals(eff) && s.getSubscriptionEnd() != null
                 && s.getSubscriptionEnd().isAfter(now) ? s.getSubscriptionEnd() : now;
@@ -150,6 +166,31 @@ public class SubscriptionService {
         return saved;
     }
 
+    /** Billing intervals a plan may be purchased under. */
+    public static boolean isValidInterval(String interval) {
+        return INTERVAL_MONTHLY.equals(interval) || INTERVAL_ANNUAL.equals(interval);
+    }
+
+    /**
+     * Server-side price for a billing interval — never client input.
+     * MONTHLY requires monthly_price; ANNUAL uses annual_price.
+     */
+    public static java.math.BigDecimal priceForInterval(SubscriptionPlan plan, String interval) {
+        if (INTERVAL_MONTHLY.equals(interval)) {
+            if (plan.getMonthlyPrice() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "monthly billing not available for this plan");
+            }
+            return plan.getMonthlyPrice();
+        }
+        return plan.getAnnualPrice();
+    }
+
+    /** Subscription duration in days for a billing interval. */
+    public static int durationDaysFor(String interval, SubscriptionPlan plan) {
+        if (INTERVAL_MONTHLY.equals(interval)) return MONTHLY_DURATION_DAYS;
+        return plan.getDurationDays() != null ? plan.getDurationDays() : SUBSCRIPTION_DAYS;
+    }
+
     /** Idempotency guard: has this razorpay payment already been processed? */
     public boolean paymentAlreadyProcessed(String razorpayPaymentId) {
         return razorpayPaymentId != null && paymentRepo.existsByRazorpayPaymentId(razorpayPaymentId);
@@ -157,12 +198,18 @@ public class SubscriptionService {
 
     public void recordPendingPayment(String orgId, String planId, String orderId,
                                      BigDecimal amount, String currency) {
+        recordPendingPayment(orgId, planId, orderId, amount, currency, INTERVAL_ANNUAL);
+    }
+
+    public void recordPendingPayment(String orgId, String planId, String orderId,
+                                     BigDecimal amount, String currency, String billingInterval) {
         SubscriptionPayment p = new SubscriptionPayment();
         p.setId(UUID.randomUUID().toString());
         p.setOrganizationId(orgId);
         p.setPlanId(planId);
         p.setAmount(amount);
         p.setCurrency(currency);
+        p.setBillingInterval(billingInterval);
         p.setStatus("pending");
         p.setRazorpayOrderId(orderId);
         p.setPurpose("subscription");
@@ -182,6 +229,7 @@ public class SubscriptionService {
 
     public static String planSnapshot(SubscriptionPlan p) {
         return p.getName() + " | " + p.getAnnualPrice() + " " + p.getCurrency()
+                + (p.getMonthlyPrice() != null ? "/mo " + p.getMonthlyPrice() : "")
                 + " | " + p.getBillingInterval() + " | " + p.getDurationDays() + "d";
     }
 

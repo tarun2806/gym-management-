@@ -7,6 +7,8 @@ const NAV = [
   ["/platform/organizations", "Organizations"],
   ["/platform/plans", "Subscription Plans"],
   ["/platform/activation-keys", "Activation Keys"],
+  ["/platform/enquiries", "Contact Enquiries"],
+  ["/platform/activation-requests", "Activation Requests"],
 ];
 
 export default function PlatformLayout() {
