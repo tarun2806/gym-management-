@@ -47,7 +47,8 @@ class OrgLeaveTest {
                 mock(BranchRepository.class), membershipRepo, mock(UserRepository.class),
                 new OrgContextService(membershipRepo, mock(BranchRepository.class),
                         mock(OrganizationRepository.class),
-                        mock(OrganizationSubscriptionRepository.class), mock(SubscriptionService.class)));
+                        mock(OrganizationSubscriptionRepository.class), mock(SubscriptionService.class)),
+                mock(com.gympro.api.plans.MembershipPlanSeedService.class));
     }
 
     @AfterEach

@@ -166,7 +166,8 @@ class ReliabilityTest {
         when(orgRepo.findById("org1")).thenReturn(Optional.of(o));
         var c = new OrgController(orgRepo, branchRepo,
                 mock(OrganizationMembershipRepository.class),
-                mock(UserRepository.class), orgContext);
+                mock(UserRepository.class), orgContext,
+                mock(com.gympro.api.plans.MembershipPlanSeedService.class));
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> c.updateOrganization("org1", Map.of("timezone", "Mars/Olympus")))
                 .getStatusCode().value());

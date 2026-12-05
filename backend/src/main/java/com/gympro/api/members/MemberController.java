@@ -69,12 +69,25 @@ public class MemberController {
                         "trainer_id does not belong to this organization"));
     }
 
-    private void requireOrgPlan(String orgId, String planId) {
-        if (planId == null || planId.isBlank()) return;
-        planRepository.findById(planId)
+    private com.gympro.api.model.MembershipPlan requireOrgPlan(String orgId, String planId) {
+        if (planId == null || planId.isBlank()) return null;
+        return planRepository.findById(planId)
                 .filter(p -> orgId.equals(p.getOrganizationId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "plan_id does not belong to this organization"));
+    }
+
+    /**
+     * Multi-member plans (couple/family, member_capacity &gt; 1) cannot be
+     * enrolled as ordinary single-member plans — linked-member enrollment is
+     * not implemented yet, so assignment is rejected until it is.
+     */
+    private void requireSingleMemberPlan(com.gympro.api.model.MembershipPlan plan) {
+        if (plan != null && plan.getMemberCapacity() != null && plan.getMemberCapacity() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "plan \"" + plan.getName() + "\" covers " + plan.getMemberCapacity()
+                            + " members — linked-member enrollment is not yet supported");
+        }
     }
 
     @GetMapping
@@ -138,7 +151,7 @@ public class MemberController {
         member.setMembershipType(str(body, "membership_type"));
         member.setStatus(strOr(body, "status", "Active"));
         requireOrgTrainer(orgId, str(body, "trainer_id"));
-        requireOrgPlan(orgId, str(body, "plan_id"));
+        requireSingleMemberPlan(requireOrgPlan(orgId, str(body, "plan_id")));
         member.setTrainerId(str(body, "trainer_id"));
         member.setPlanId(str(body, "plan_id"));
         member.setPlanName(str(body, "plan_name"));
@@ -194,7 +207,7 @@ public class MemberController {
             member.setTrainerId(str(body, "trainer_id"));
         }
         if (body.containsKey("plan_id")) {
-            requireOrgPlan(orgId, str(body, "plan_id"));
+            requireSingleMemberPlan(requireOrgPlan(orgId, str(body, "plan_id")));
             member.setPlanId(str(body, "plan_id"));
         }
         if (body.containsKey("plan_name")) member.setPlanName(str(body, "plan_name"));
@@ -263,10 +276,18 @@ public class MemberController {
         s.setPaymentId(paymentId);
         s.setCreatedBy(actor.getUserId());
         s.setCreatedAt(Instant.now());
+        Instant now = Instant.now();
         planRepository.findById(member.getPlanId())
                 .filter(pl -> pl.getOrganizationId().equals(orgId))
                 .ifPresent(pl -> {
-                    s.setPrice(pl.getPrice());
+                    // Snapshot the offer-aware payable price at enrollment —
+                    // later plan edits never rewrite this historical record.
+                    s.setPrice(com.gympro.api.plans.PlanPricing.payablePrice(pl, now));
+                    s.setOriginalPrice(pl.getPrice());
+                    s.setDiscountAmount(com.gympro.api.plans.PlanPricing.savings(pl, now));
+                    if (com.gympro.api.plans.PlanPricing.offerActive(pl, now)) {
+                        s.setOfferTitle(pl.getOfferTitle());
+                    }
                     if (pl.getCurrency() != null) s.setCurrency(pl.getCurrency());
                 });
         s.setStatus(member.getExpiryDate() != null && member.getExpiryDate().isBefore(LocalDate.now())

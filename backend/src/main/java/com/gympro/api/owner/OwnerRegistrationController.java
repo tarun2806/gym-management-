@@ -38,6 +38,7 @@ public class OwnerRegistrationController {
     private final OnboardingRequestRepository onboardingRequestRepository;
     private final OnboardingRequestEventRepository onboardingEventRepository;
     private final UserRepository userRepository;
+    private final com.gympro.api.plans.MembershipPlanSeedService planSeedService;
 
     public OwnerRegistrationController(OwnerActivationKeyRepository keyRepository,
                                       OrganizationRepository organizationRepository,
@@ -49,7 +50,8 @@ public class OwnerRegistrationController {
                                       ObjectMapper objectMapper,
                                       OnboardingRequestRepository onboardingRequestRepository,
                                       OnboardingRequestEventRepository onboardingEventRepository,
-                                      UserRepository userRepository) {
+                                      UserRepository userRepository,
+                                      com.gympro.api.plans.MembershipPlanSeedService planSeedService) {
         this.keyRepository = keyRepository;
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
@@ -61,6 +63,7 @@ public class OwnerRegistrationController {
         this.onboardingRequestRepository = onboardingRequestRepository;
         this.onboardingEventRepository = onboardingEventRepository;
         this.userRepository = userRepository;
+        this.planSeedService = planSeedService;
     }
 
     private OwnerActivationKey requireKey(String raw) {
@@ -184,6 +187,10 @@ public class OwnerRegistrationController {
         b.setStatus("active");
         b.setCreatedAt(Instant.now());
         branchRepository.save(b);
+
+        // Seed the 10 starter membership plans for the brand-new org
+        // (idempotent — only when the org has none).
+        planSeedService.seedIfEmpty(orgId);
 
         // 14-day trial begins on successful registration — inside the same
         // transaction so a failure rolls back org+membership+branch+key+trial.

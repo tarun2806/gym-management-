@@ -237,6 +237,41 @@ const platformService = {
   markActivationKeySent: (id) => api(`/api/platform/activation-requests/${id}/mark-key-sent`, { method: "POST" })
 };
 
+const planService = {
+  list: (scope) => cached(scopeKey("plans", scope), LIST_TTL_MS, async () => {
+    const rows = await api("/api/membership-plans", { scope: toScope(scope) });
+    return rows.map(asEntity);
+  }),
+  catalog: (scope) => api("/api/membership-plans/catalog", { scope: toScope(scope) }),
+  create: async (scope, data) => {
+    const row = await api("/api/membership-plans", {
+      method: "POST",
+      scope: toScope(scope),
+      body: data
+    });
+    invalidateAll("plans");
+    return String(row.id);
+  },
+  update: async (scope, id, data) => {
+    await api(`/api/membership-plans/${id}`, { method: "PUT", scope: toScope(scope), body: data });
+    invalidateAll("plans");
+  },
+  remove: async (scope, id) => {
+    await api(`/api/membership-plans/${id}`, { method: "DELETE", scope: toScope(scope) });
+    invalidateAll("plans");
+  }
+};
+const planTemplateService = {
+  list: (scope) => api("/api/membership-plan-templates", { scope: toScope(scope) }),
+  importTemplate: async (scope, id) => {
+    const row = await api(`/api/membership-plan-templates/${id}/import`, {
+      method: "POST",
+      scope: toScope(scope)
+    });
+    invalidateAll("plans");
+    return String(row.id);
+  }
+};
 const memberPortalService = {
   member: () => api("/api/me/member"),
   attendance: (page = 0, from, to) => {
@@ -263,6 +298,8 @@ export {
   memberPortalService,
   memberService,
   paymentService,
+  planService,
+  planTemplateService,
   platformService,
   subscriptionService,
   trainerService

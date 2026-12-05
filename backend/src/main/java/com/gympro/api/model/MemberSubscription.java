@@ -37,8 +37,20 @@ public class MemberSubscription {
     @Column(name = "plan_name")
     private String planName;
 
+    /** Amount actually paid (offer-aware at enrollment time). */
     @Column(precision = 12, scale = 2)
     private BigDecimal price;
+
+    /** Plan list price at enrollment — preserved even if the plan is edited later. */
+    @Column(name = "original_price", precision = 12, scale = 2)
+    private BigDecimal originalPrice;
+
+    /** Discount applied at enrollment (original − paid); null/0 when none. */
+    @Column(name = "discount_amount", precision = 12, scale = 2)
+    private BigDecimal discountAmount;
+
+    @Column(name = "offer_title", length = 200)
+    private String offerTitle;
 
     @Column(length = 10)
     private String currency = "INR";

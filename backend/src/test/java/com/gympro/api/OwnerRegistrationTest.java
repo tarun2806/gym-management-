@@ -54,7 +54,8 @@ class OwnerRegistrationTest {
         userRepo = mock(UserRepository.class);
         controller = new OwnerRegistrationController(keyRepo, orgRepo, memberRepo,
                 branchRepo, mock(com.gympro.api.subscription.SubscriptionService.class), logRepo, new OrgContextService(memberRepo, branchRepo, mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)),
-                new ObjectMapper(), onboardingRequestRepo, onboardingEventRepo, userRepo);
+                new ObjectMapper(), onboardingRequestRepo, onboardingEventRepo, userRepo,
+                mock(com.gympro.api.plans.MembershipPlanSeedService.class));
         var p = new AppUserPrincipal("uid-1", "o@x.com", List.of());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(p, null, List.of()));

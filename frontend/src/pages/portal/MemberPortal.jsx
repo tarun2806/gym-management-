@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { memberPortalService } from "../../lib/services";
+import { memberPortalService, planService } from "../../lib/services";
 import { ApiError } from "../../lib/api";
+import { parseList, durationLabel } from "../../lib/planPricing";
+import PlanPrice from "../../components/plans/PlanPrice";
 
 const Field = ({ label, value }) => (
   <div className="surface-card flex h-full min-w-0 flex-col p-5">
@@ -59,6 +61,7 @@ export default function MemberPortal() {
   const [diets, setDiets] = useState(null);
   const [classes, setClasses] = useState(null);
   const [bookings, setBookings] = useState(null);
+  const [plans, setPlans] = useState(null);
   const [bookingBusy, setBookingBusy] = useState(null);
   const [bookingMsg, setBookingMsg] = useState(null);
   const [error, setError] = useState(null);
@@ -71,14 +74,16 @@ export default function MemberPortal() {
         const m = await memberPortalService.member();
         if (cancelled) return;
         setMember(m);
-        const [att, pay, inv, wo, di, cl, bk] = await Promise.allSettled([
+        const scope = currentOrganization?.id ? { orgId: currentOrganization.id } : undefined;
+        const [att, pay, inv, wo, di, cl, bk, pl] = await Promise.allSettled([
           memberPortalService.attendance(0),
           memberPortalService.payments(0),
           memberPortalService.invoices(),
           memberPortalService.workoutPlans(),
           memberPortalService.dietPlans(),
           memberPortalService.classes(),
-          memberPortalService.classBookings()
+          memberPortalService.classBookings(),
+          planService.catalog(scope)
         ]);
         if (cancelled) return;
         if (att.status === "fulfilled") setAttendance(att.value);
@@ -88,6 +93,7 @@ export default function MemberPortal() {
         if (di.status === "fulfilled") setDiets(di.value);
         if (cl.status === "fulfilled") setClasses(cl.value);
         if (bk.status === "fulfilled") setBookings(bk.value);
+        if (pl.status === "fulfilled") setPlans(pl.value);
       } catch (e) {
         if (!cancelled) setError(describeError(e));
       } finally {
@@ -97,7 +103,7 @@ export default function MemberPortal() {
     return () => { cancelled = true; };
     // user.id in deps: account switch must refetch — never show the previous
     // account's member data.
-  }, [user?.id]);
+  }, [user?.id, currentOrganization?.id]);
 
   if (loading) {
     return <div className="flex h-[40vh] items-center justify-center">
@@ -172,6 +178,44 @@ export default function MemberPortal() {
             <Stat label="Total visits" value={attendance ? attendance.total ?? attItems.length : "—"} />
             <Stat label="Outstanding invoices" value={invoices ? invoices.filter((i) => i.status !== "paid").length : "—"} />
           </div>
+
+          <Section title="Membership Plans">
+            {!plans ? <Empty text="Plans unavailable." /> : plans.length === 0 ? <Empty text="No plans published yet." /> : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {plans.map((p) => {
+                  const benefits = parseList(p.benefits).length ? parseList(p.benefits) : parseList(p.features);
+                  return (
+                    <div key={p.id} className="min-w-0 rounded-xl border border-slate-200 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="break-words font-semibold text-slate-900">{p.name}</p>
+                        {p.is_featured && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-widest text-amber-700">Featured</span>}
+                      </div>
+                      {p.short_description && <p className="mt-1 break-words text-sm text-slate-500">{p.short_description}</p>}
+                      <div className="mt-3">
+                        <PlanPrice plan={p} size="lg" />
+                        <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">/ {durationLabel(p)}</p>
+                      </div>
+                      {benefits.length > 0 && (
+                        <ul className="mt-3 space-y-1">
+                          {benefits.slice(0, 4).map((b, i) => (
+                            <li key={i} className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />{b}
+                            </li>
+                          ))}
+                          {benefits.length > 4 && <li className="text-[10px] font-bold text-slate-400">+{benefits.length - 4} more</li>}
+                        </ul>
+                      )}
+                      {(p.offerActive ?? p.offer_active) && (p.offer_end_at || p.offer_start_at) && (
+                        <p className="mt-3 text-[11px] font-semibold text-indigo-600">
+                          Offer valid{p.offer_end_at ? ` until ${new Date(p.offer_end_at).toLocaleDateString("en-IN")}` : ""}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Section>
 
           <Section title="Recent Attendance">
             {!attendance ? <Empty text="Attendance unavailable." /> : attItems.length === 0 ? <Empty text="No attendance records yet." /> : (

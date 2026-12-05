@@ -8,4 +8,6 @@ import java.util.List;
 @Repository
 public interface MembershipPlanRepository extends JpaRepository<MembershipPlan, String> {
     List<MembershipPlan> findByOrganizationId(String organizationId);
+    long countByOrganizationId(String organizationId);
+    boolean existsByOrganizationIdAndSourceTemplateId(String organizationId, String sourceTemplateId);
 }

@@ -8,6 +8,7 @@ import com.gympro.api.repository.BranchRepository;
 import com.gympro.api.repository.OrganizationMembershipRepository;
 import com.gympro.api.repository.OrganizationRepository;
 import com.gympro.api.repository.UserRepository;
+import com.gympro.api.plans.MembershipPlanSeedService;
 import com.gympro.api.security.AppUserPrincipal;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -29,18 +30,21 @@ public class OrgController {
     private final OrganizationMembershipRepository membershipRepository;
     private final UserRepository userRepository;
     private final OrgContextService orgContext;
+    private final MembershipPlanSeedService planSeedService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OrgController(OrganizationRepository organizationRepository,
                          BranchRepository branchRepository,
                          OrganizationMembershipRepository membershipRepository,
                          UserRepository userRepository,
-                         OrgContextService orgContext) {
+                         OrgContextService orgContext,
+                         MembershipPlanSeedService planSeedService) {
         this.organizationRepository = organizationRepository;
         this.branchRepository = branchRepository;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
         this.orgContext = orgContext;
+        this.planSeedService = planSeedService;
     }
 
     /** Orgs the caller belongs to (drives the org switcher). Platform admins see all. */
@@ -188,6 +192,9 @@ public class OrgController {
         m.setStatus("active");
         m.setJoinedAt(Instant.now());
         membershipRepository.save(m);
+        // New orgs start with the 10 starter membership plans (idempotent —
+        // only when the org has none; owner edits are never overwritten).
+        planSeedService.seedIfEmpty(o.getId());
         return o;
     }
 

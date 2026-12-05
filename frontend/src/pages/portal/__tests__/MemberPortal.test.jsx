@@ -21,11 +21,15 @@ vi.mock("../../../lib/services", () => ({
     classBookings: vi.fn().mockRejectedValue(new Error("skip")),
     bookClass: vi.fn(),
     cancelBooking: vi.fn()
+  },
+  planService: {
+    catalog: vi.fn().mockRejectedValue(new Error("skip"))
   }
 }));
 
 import MemberPortal from "../MemberPortal";
 import { ApiError } from "../../../lib/api";
+import { planService } from "../../../lib/services";
 
 describe("MemberPortal error classification", () => {
   
@@ -65,5 +69,49 @@ describe("MemberPortal error classification", () => {
     memberMock.mockResolvedValue({ name: "Asha", membership_type: "Monthly", status: "active" });
     render(<MemberPortal />);
     await waitFor(() => expect(screen.getByText("Asha")).toBeInTheDocument());
+  });
+
+  it("shows discounted plan pricing from the catalog", async () => {
+    memberMock.mockResolvedValue({ name: "Asha", membership_type: "Monthly", status: "active" });
+    planService.catalog.mockResolvedValueOnce([{
+      id: "p1",
+      name: "Monthly Membership",
+      price: 1499,
+      discount_price: 999,
+      currency: "INR",
+      offerActive: true,
+      payablePrice: 999,
+      discountPercent: 33.36,
+      savingsAmount: 500,
+      offer_title: "Festive Offer",
+      duration_value: 1,
+      duration_unit: "month",
+      benefits: ["Gym floor access"]
+    }]);
+    render(<MemberPortal />);
+    await waitFor(() => expect(screen.getByText("Monthly Membership")).toBeInTheDocument());
+    expect(screen.getByText("₹999")).toBeInTheDocument();
+    expect(screen.getByText(/33\.36% OFF/)).toBeInTheDocument();
+    expect(screen.getByText("Festive Offer")).toBeInTheDocument();
+  });
+
+  it("shows only the original price when no offer is active", async () => {
+    memberMock.mockResolvedValue({ name: "Asha", membership_type: "Monthly", status: "active" });
+    planService.catalog.mockResolvedValueOnce([{
+      id: "p2",
+      name: "Plain Plan",
+      price: 1499,
+      discount_price: null,
+      currency: "INR",
+      offerActive: false,
+      payablePrice: 1499,
+      duration_value: 1,
+      duration_unit: "month"
+    }]);
+    render(<MemberPortal />);
+    await waitFor(() => expect(screen.getByText("Plain Plan")).toBeInTheDocument());
+    expect(screen.getByText("₹1,499")).toBeInTheDocument();
+    expect(screen.queryByText(/OFF/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/line-through/)).not.toBeInTheDocument();
   });
 });

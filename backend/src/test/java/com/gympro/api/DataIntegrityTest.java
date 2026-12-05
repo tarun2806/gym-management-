@@ -75,7 +75,8 @@ class DataIntegrityTest {
     }
 
     private OrgController orgController() {
-        return new OrgController(orgRepo, branchRepo, membershipRepo, userRepo, orgContext);
+        return new OrgController(orgRepo, branchRepo, membershipRepo, userRepo, orgContext,
+                mock(com.gympro.api.plans.MembershipPlanSeedService.class));
     }
 
     @Test

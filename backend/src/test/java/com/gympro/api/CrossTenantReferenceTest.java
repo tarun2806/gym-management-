@@ -237,7 +237,7 @@ class CrossTenantReferenceTest {
         var c = new com.gympro.api.org.OrgController(
                 mock(OrganizationRepository.class), branchRepo,
                 mock(OrganizationMembershipRepository.class), mock(UserRepository.class),
-                orgContext);
+                orgContext, mock(com.gympro.api.plans.MembershipPlanSeedService.class));
         var saved = c.createBranch("org1", Map.of("name", "B1", "manager_id", ""));
         assertNull(saved.getManagerId());
     }
@@ -251,7 +251,8 @@ class CrossTenantReferenceTest {
         when(membershipRepo.findByOrganizationId("org1")).thenReturn(List.of(other));
         var c = new com.gympro.api.org.OrgController(
                 mock(OrganizationRepository.class), mock(BranchRepository.class),
-                membershipRepo, mock(UserRepository.class), orgContext);
+                membershipRepo, mock(UserRepository.class), orgContext,
+                mock(com.gympro.api.plans.MembershipPlanSeedService.class));
         assertEquals(400, statusOf(() -> c.createBranch("org1",
                 Map.of("name", "B1", "manager_id", "user-foreign"))));
     }
