@@ -33,6 +33,9 @@ Root [`README.md`](../README.md) is the entry point — overview, stack, setup, 
 - [Round 18 Phase D frontend](release/ROUND_18_PHASE_D_FRONTEND_REPORT.md) — /platform/activation-requests admin UI with one-time key issuance
 - [Round 18 Phase E delivery](release/ROUND_18_PHASE_E_MANUAL_DELIVERY_REPORT.md) — manual key email draft + mark-key-sent endpoint
 - [Round 18 final regression](release/ROUND_18_FINAL_REGRESSION_REPORT.md) — full activation-lifecycle audit, verdict CONDITIONAL PASS
+- [Identity/routing audit](release/IDENTITY_EMAIL_ROLE_ROUTING_AUDIT.md) — wrong-dashboard + Failed-to-fetch root cause and fix
+- [Google auth audit](release/IDENTITY_EMAIL_GOOGLE_AUTH_AUDIT.md) — sign-in latency, dedup, degraded-identity handling
+- [Round 19 performance audit](release/ROUND_19_PERFORMANCE_AUDIT.md) — bundle/runtime baseline, measured fixes
 
 ## Feature & integration references
 - [API integration matrix](integration/API_INTEGRATION_MATRIX.md)

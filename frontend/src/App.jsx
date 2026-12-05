@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { HashRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/layout/Layout";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
@@ -22,7 +22,7 @@ const PlatformActivationRequests = lazy(() => import("./pages/platform/Activatio
 const Subscription = lazy(() => import("./pages/subscription/Subscription"));
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { OrganizationProvider, useOrganization } from "./contexts/OrganizationContext";
-import { MANAGEMENT_ROLES, resolveOrgRole } from "./lib/permissions";
+import { resolveHomeTarget } from "./lib/homeRouting";
 const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
 const MemberPortal = lazy(() => import("./pages/portal/MemberPortal"));
 const Members = lazy(() => import("./pages/members/Members"));
@@ -48,22 +48,47 @@ const Inventory = lazy(() => import("./pages/inventory/Inventory"));
 const PageFallback = () => <div className="flex h-[60vh] items-center justify-center">
     <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
   </div>;
+const ServiceUnavailable = () => {
+  const { refreshProfile } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try { await refreshProfile(); } finally { setRetrying(false); }
+  };
+  return <div className="flex h-[60vh] flex-col items-center justify-center gap-4 p-6 text-center">
+    <h1 className="text-xl font-semibold text-slate-900">Service temporarily unavailable</h1>
+    <p className="max-w-md text-sm text-slate-500">
+      You are signed in, but GymPro could not load your profile just now. This usually means the
+      server is starting up or the connection dropped — your role and dashboard will be resolved
+      once it responds.
+    </p>
+    <button
+      onClick={retry}
+      disabled={retrying}
+      className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+    >
+      {retrying ? "Retrying…" : "Try again"}
+    </button>
+  </div>;
+};
 const RoleHome = () => {
   const { memberships, currentOrganization, isLoading } = useOrganization();
   const { user } = useAuth();
   if (isLoading) return <PageFallback />;
-  // Role is resolved from the selected org's membership only. Anything that
-  // is not a known management role (member, legacy "user", missing or
-  // unresolved membership) lands on the member portal — never the
-  // management dashboard.
-  const fallback = user?.platformAdmin ? "platform_admin" : user?.role;
-  const role = resolveOrgRole(memberships, currentOrganization?.id, fallback);
+  // A degraded profile (backend unreachable during sign-in) must never be
+  // silently downgraded to member — show an explicit retry state instead.
+  const target = resolveHomeTarget({
+    user,
+    memberships,
+    orgId: currentOrganization?.id ?? null
+  });
+  if (target === "unavailable") return <ServiceUnavailable />;
   // Platform admins with no org membership belong on the vendor console,
   // never on a tenant dashboard.
-  if (role === "platform_admin") return <Navigate to="/platform" replace />;
+  if (target === "platform") return <Navigate to="/platform" replace />;
   return (
     <Layout>
-      {role && MANAGEMENT_ROLES.has(role) ? <Dashboard /> : <MemberPortal />}
+      {target === "dashboard" ? <Dashboard /> : <MemberPortal />}
     </Layout>
   );
 };

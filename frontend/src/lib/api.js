@@ -35,12 +35,23 @@ async function api(path, options = {}) {
   const payload = body === undefined
     ? undefined
     : typeof body === "string" ? body : JSON.stringify(body);
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: payload,
-    signal: options.signal ?? AbortSignal.timeout(20000)
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: payload,
+      signal: options.signal ?? AbortSignal.timeout(20000)
+    });
+  } catch (err) {
+    // Network failure, DNS, CORS rejection or timeout all surface here as a
+    // TypeError/DOMException — never an HTTP status. Normalize to status 0 so
+    // callers can distinguish "server unreachable" from real HTTP errors.
+    const timedOut = err?.name === "TimeoutError" || err?.name === "AbortError";
+    throw new ApiError(0, timedOut
+      ? "The server took too long to respond. Please try again."
+      : "Cannot reach the GymPro server. Check your connection and try again.");
+  }
   if (!res.ok) {
     let message = `API ${res.status}`;
     try {

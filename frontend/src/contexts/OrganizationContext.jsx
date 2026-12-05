@@ -51,6 +51,7 @@ const OrganizationProvider = ({ children }) => {
   const [memberships, setMemberships] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const loadSeq = useRef(0);
+  const lastUid = useRef(null);
   const resetTenantState = useCallback(() => {
     setCurrentOrganizationState(null);
     setCurrentBranchState(null);
@@ -93,6 +94,7 @@ const OrganizationProvider = ({ children }) => {
   useEffect(() => {
     const seq = ++loadSeq.current;
     if (!isAuthenticated || !user) {
+      lastUid.current = null;
       resetTenantState();
       setIsLoading(false);
       return;
@@ -100,8 +102,15 @@ const OrganizationProvider = ({ children }) => {
     let cancelled = false;
     const load = async () => {
       setIsLoading(true);
+      const uid = user.id;
+      // Account switch (A -> B without an intervening signed-out render):
+      // drop the previous account's org/branch before any B-scoped fetch so
+      // stale tenant state can never leak across identities.
+      if (lastUid.current !== uid) {
+        lastUid.current = uid;
+        resetTenantState();
+      }
       try {
-        const uid = user.id;
         const rows = await loadMemberships();
         if (cancelled || seq !== loadSeq.current) return;
         const active = rows.filter((m) => m.status !== "suspended" && m.status !== "pending");

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { auth, firebaseConfigError } from "../lib/firebase";
 import { api } from "../lib/api";
 import {
@@ -51,7 +51,21 @@ const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  // Concurrent identity resolutions for the same Firebase user (popup login +
+  // onAuthStateChanged firing together, focus refreshes) share one in-flight
+  // profile fetch instead of stampeding the backend.
+  const mappingInFlight = useRef(/* @__PURE__ */ new Map());
   const mapUser = async (fbUser) => {
+    const key = fbUser?.uid;
+    const existing = key ? mappingInFlight.current.get(key) : null;
+    if (existing) return existing;
+    const promise = mapUserUncached(fbUser).finally(() => {
+      if (key) mappingInFlight.current.delete(key);
+    });
+    if (key) mappingInFlight.current.set(key, promise);
+    return promise;
+  };
+  const mapUserUncached = async (fbUser) => {
     // Refresh Firebase's authoritative state — the user may have just
     // clicked the verification link in another tab.
     try { await fbUser.reload(); } catch { /* offline — use cached claims */ }
@@ -61,14 +75,18 @@ const AuthProvider = ({ children }) => {
     let emailVerified = fbUser.emailVerified;
     let memberships = [];
     let platformAdmin = false;
+    let profileError = false;
     let profile = null;
     try {
       profile = await api("/api/me/profile");
-    } catch {
-      // A transient profile-fetch failure must not sign the user out —
-      // retry once before giving up.
-      try { profile = await api("/api/me/profile"); }
-      catch (second) { console.error("Error fetching user profile:", second); }
+    } catch (error) {
+      // A single bounded attempt: the api() client already caps each request
+      // at 20s. Retrying here used to double the worst-case sign-in stall on
+      // cold backends; instead we flag the degraded identity and let the UI
+      // offer an explicit retry (refreshProfile) rather than silently
+      // defaulting the account to member.
+      profileError = true;
+      console.error("Error fetching user profile:", error);
     }
     if (profile) {
       platformAdmin = profile.platform_admin === true;
@@ -85,7 +103,13 @@ const AuthProvider = ({ children }) => {
       emailVerified = fbUser.emailVerified || profile.email_verified === true;
       memberships = Array.isArray(profile.memberships) ? profile.memberships : [];
     }
-    if (role !== "org_owner" && isAccountDisabled(status)) {
+    // Owners are exempt from the disabled-account gate (they must still reach
+    // the app to resolve billing/org issues). Accept both canonical and
+    // legacy role spellings, matching the previous login-path check.
+    const mappedLegacy = profile?.role
+      ? (profile.role in ROLE_CAPABILITIES ? profile.role : mapLegacyRole(profile.role))
+      : null;
+    if (mappedLegacy !== "org_owner" && isAccountDisabled(status)) {
       return null;
     }
     return {
@@ -95,6 +119,7 @@ const AuthProvider = ({ children }) => {
       role,
       platformAdmin,
       emailVerified,
+      profileError,
       permissions: ROLE_CAPABILITIES[role] || ROLE_CAPABILITIES.member,
       memberships
     };
@@ -163,31 +188,29 @@ const AuthProvider = ({ children }) => {
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       try { await cred.user.reload(); } catch { /* use cached claims */ }
-      let profile = null;
-      try {
-        profile = await api("/api/me/profile");
-      } catch {
-      }
-      const status = profile?.status;
-      const legacyRole = profile?.role;
-      const role = legacyRole && legacyRole in ROLE_CAPABILITIES ? legacyRole : legacyRole ? mapLegacyRole(legacyRole) : void 0;
-      const emailVerified = cred.user.emailVerified || profile?.email_verified === true;
-      if (role !== "org_owner" && isAccountDisabled(status)) {
+      // Resolve the mapped user before reporting success — callers navigate
+      // immediately, and the route guard must never see a null user for an
+      // authenticated session. mapUser performs the single bounded profile
+      // fetch and applies the disabled/unverified policy.
+      const mapped = await mapUser(cred.user);
+      if (mapped === null) {
         await signOut(auth);
         return { ok: false, error: DISABLED_MESSAGE };
       }
-      if (!emailVerified) {
+      if (!mapped.emailVerified) {
         await signOut(auth);
         return { ok: false, error: UNVERIFIED_MESSAGE };
       }
-      // Resolve the mapped user before reporting success — callers navigate
-      // immediately, and the route guard must never see a null user for an
-      // authenticated session.
-      const mapped = await mapUser(cred.user);
-      if (mapped) {
+      if (mapped.profileError) {
+        // Firebase auth succeeded but the backend profile is unreachable —
+        // keep the session, surface degraded identity, and let the router
+        // show an explicit retry instead of guessing a role.
         setUser(mapped);
         setIsAuthenticated(true);
+        return { ok: true, degraded: true };
       }
+      setUser(mapped);
+      setIsAuthenticated(true);
       return ok;
     } catch (error) {
       console.error("Login error:", error);
@@ -215,7 +238,9 @@ const AuthProvider = ({ children }) => {
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      await api("/api/me/profile", {
+      // Profile upsert is provisioning-only (username); its response is never
+      // used, so don't let a slow backend delay the actual identity mapping.
+      api("/api/me/profile", {
         method: "PUT",
         body: {
           username: result.user.displayName || result.user.email?.split("@")[0],
@@ -224,11 +249,13 @@ const AuthProvider = ({ children }) => {
       }).catch(() => {
       });
       const mapped = await mapUser(result.user);
-      if (mapped) {
-        setUser(mapped);
-        setIsAuthenticated(true);
+      if (mapped === null) {
+        await signOut(auth);
+        return { ok: false, error: DISABLED_MESSAGE };
       }
-      return ok;
+      setUser(mapped);
+      setIsAuthenticated(true);
+      return mapped.profileError ? { ok: true, degraded: true } : ok;
     } catch (error) {
       console.error("Google sign in error:", error);
       return { ok: false, error: authError(error) };
@@ -279,6 +306,17 @@ const AuthProvider = ({ children }) => {
       return { ok: false, error: authError(error) };
     }
   };
+  // Re-resolve the backend-authorized profile after a degraded sign-in
+  // (profileError) or when the operator suspects stale identity data.
+  const refreshProfile = async () => {
+    const fbUser = auth?.currentUser;
+    if (!fbUser) return { ok: false, error: auth ? "Not signed in." : CONFIG_ERROR };
+    const mapped = await mapUser(fbUser);
+    if (mapped === null) return { ok: false, error: DISABLED_MESSAGE };
+    setUser(mapped);
+    setIsAuthenticated(true);
+    return { ok: true, degraded: mapped.profileError === true };
+  };
   const resendVerification = async () => {
     const fbUser = auth?.currentUser;
     if (!fbUser) return { ok: false, error: auth ? "Not signed in." : CONFIG_ERROR };
@@ -299,6 +337,7 @@ const AuthProvider = ({ children }) => {
     signInWithGoogle,
     resetPassword,
     refreshVerification,
+    refreshProfile,
     resendVerification,
     logout,
     hasPermission,

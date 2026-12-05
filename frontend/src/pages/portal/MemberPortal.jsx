@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberPortalService } from "../../lib/services";
+import { ApiError } from "../../lib/api";
 
 const Field = ({ label, value }) => (
   <div className="surface-card p-5">
@@ -20,6 +21,23 @@ const Section = ({ title, children }) => (
 );
 
 const Empty = ({ text }) => <p className="text-sm text-gray-400">{text}</p>;
+
+// Turn raw fetch/API failures into messages that distinguish an unreachable
+// backend from auth and HTTP errors — "Failed to fetch" alone told the user
+// nothing during the Render cold-start outage.
+const describeError = (e) => {
+  if (e instanceof ApiError) {
+    if (e.status === 0) return e.message;
+    if (e.status === 401) return "Your session has expired. Please sign in again.";
+    if (e.status === 403) return "This account does not have member-portal access.";
+    if (e.status === 404 || /no linked/i.test(e.message || "")) {
+      return "No gym membership is linked to your account yet. Ask your gym for an invitation token.";
+    }
+    if (e.status >= 500) return "The GymPro server ran into a problem. Please try again later.";
+    return e.message || "Something went wrong.";
+  }
+  return e?.message || "Something went wrong.";
+};
 
 export default function MemberPortal() {
   const { user } = useAuth();
@@ -62,13 +80,15 @@ export default function MemberPortal() {
         if (cl.status === "fulfilled") setClasses(cl.value);
         if (bk.status === "fulfilled") setBookings(bk.value);
       } catch (e) {
-        if (!cancelled) setError(e.message);
+        if (!cancelled) setError(describeError(e));
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+    // user.id in deps: account switch must refetch — never show the previous
+    // account's member data.
+  }, [user?.id]);
 
   if (loading) {
     return <div className="flex h-[40vh] items-center justify-center">
@@ -85,7 +105,7 @@ export default function MemberPortal() {
       setClasses(cl); setBookings(bk);
       setBookingMsg({ ok: true, text: "Booked!" });
     } catch (e) {
-      setBookingMsg({ ok: false, text: e.message || "Booking failed" });
+      setBookingMsg({ ok: false, text: describeError(e) });
     } finally {
       setBookingBusy(null);
     }
@@ -99,7 +119,7 @@ export default function MemberPortal() {
       setClasses(await memberPortalService.classes());
       setBookingMsg({ ok: true, text: "Booking cancelled." });
     } catch (e) {
-      setBookingMsg({ ok: false, text: e.message || "Cancel failed" });
+      setBookingMsg({ ok: false, text: describeError(e) });
     } finally {
       setBookingBusy(null);
     }
@@ -122,9 +142,7 @@ export default function MemberPortal() {
         </p>
       </div>
       {error && <div className="rounded-lg bg-red-50 p-4 text-red-700">
-        {error.includes("404") || error.includes("no linked")
-          ? "No gym membership is linked to your account yet. Ask your gym for an invitation token."
-          : error}
+        {error}
       </div>}
       {member && (
         <>
