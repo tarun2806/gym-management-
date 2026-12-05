@@ -4,8 +4,10 @@ import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.model.PtPackage;
 import com.gympro.api.model.PtSession;
+import com.gympro.api.repository.MemberRepository;
 import com.gympro.api.repository.PtPackageRepository;
 import com.gympro.api.repository.PtSessionRepository;
+import com.gympro.api.repository.TrainerRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,14 +25,46 @@ public class PtController {
 
     private final PtPackageRepository packageRepository;
     private final PtSessionRepository sessionRepository;
+    private final MemberRepository memberRepository;
+    private final TrainerRepository trainerRepository;
     private final OrgContextService orgContext;
 
     public PtController(PtPackageRepository packageRepository,
                         PtSessionRepository sessionRepository,
+                        MemberRepository memberRepository,
+                        TrainerRepository trainerRepository,
                         OrgContextService orgContext) {
         this.packageRepository = packageRepository;
         this.sessionRepository = sessionRepository;
+        this.memberRepository = memberRepository;
+        this.trainerRepository = trainerRepository;
         this.orgContext = orgContext;
+    }
+
+    /** Referenced entities must belong to this org — pt_sessions FKs are
+     *  global, so an unchecked id would create a cross-tenant reference. */
+    private void requireOrgMember(String orgId, String memberId) {
+        if (memberId == null || memberId.isBlank()) return;
+        memberRepository.findById(memberId)
+                .filter(mm -> orgId.equals(mm.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "member_id does not belong to this organization"));
+    }
+
+    private void requireOrgTrainer(String orgId, String trainerId) {
+        if (trainerId == null || trainerId.isBlank()) return;
+        trainerRepository.findById(trainerId)
+                .filter(t -> orgId.equals(t.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "trainer_id does not belong to this organization"));
+    }
+
+    private void requireOrgPackage(String orgId, String packageId) {
+        if (packageId == null || packageId.isBlank()) return;
+        packageRepository.findById(packageId)
+                .filter(p -> orgId.equals(p.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "package_id does not belong to this organization"));
     }
 
     // ─── Packages ────────────────────────────────────────────────────────────
@@ -89,7 +123,13 @@ public class PtController {
         OrganizationMembership m = orgContext.requireBackoffice(orgId);
         String branch = orgContext.readBranchScope(m);
         if (date != null) {
-            List<PtSession> rows = sessionRepository.findByOrganizationIdAndScheduledDate(orgId, LocalDate.parse(date));
+            LocalDate d;
+            try {
+                d = LocalDate.parse(date);
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date");
+            }
+            List<PtSession> rows = sessionRepository.findByOrganizationIdAndScheduledDate(orgId, d);
             return branch != null ? rows.stream()
                     .filter(s -> branch.equals(s.getBranchId())).toList() : rows;
         }
@@ -118,6 +158,9 @@ public class PtController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "member_id, trainer_id, scheduled_date are required");
         }
+        requireOrgMember(orgId, s.getMemberId());
+        requireOrgTrainer(orgId, s.getTrainerId());
+        requireOrgPackage(orgId, s.getPackageId());
         return sessionRepository.save(s);
     }
 
@@ -171,6 +214,11 @@ public class PtController {
 
     private static LocalDate date(Map<String, Object> b, String k) {
         String v = str(b, k);
-        return v != null && !v.isBlank() ? LocalDate.parse(v) : null;
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date: " + k);
+        }
     }
 }

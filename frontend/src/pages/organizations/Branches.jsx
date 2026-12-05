@@ -177,7 +177,7 @@ const Branches = () => {
                   Capacity: {branch.capacity}
                 </div>
                 {branch.phone && <div className="flex items-center text-xs text-slate-600">
-                    Capacity: {branch.phone}
+                    {branch.phone}
                   </div>}
               </div>
 

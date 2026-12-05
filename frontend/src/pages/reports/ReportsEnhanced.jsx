@@ -50,7 +50,7 @@ const Reports = () => {
         memberService.list(scope),
         paymentService.list(scope, 1e4),
         api("/api/expenses", { scope }),
-        api("/api/attendance/history", { scope }).catch(() => [])
+        api("/api/attendance/history?page=0&size=500", { scope }).catch(() => [])
       ]);
       const activeMembers = members.filter((m) => m.status === "Active").length;
       const expiredMembers = members.filter((m) => {

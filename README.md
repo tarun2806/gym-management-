@@ -15,7 +15,7 @@ A multi-tenant gym operations platform: staff portal for members, memberships, c
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot)](backend/pom.xml)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](frontend/package.json)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk)](backend/pom.xml)
-[![Tests](https://img.shields.io/badge/Tests-294%20passing-brightgreen)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-460%20passing-brightgreen)](#testing)
 
 > Free-tier demo: the backend sleeps after ~15 min idle — the first request may take up to ~60s (cold start).
 
@@ -58,8 +58,7 @@ backend/           Spring Boot REST API
   src/main/java/com/gympro/api/   controllers, services, security, models
   src/main/resources/db/migration/  Flyway V1–V11
   Dockerfile       Render deployment image
-docs/              deployment-audit, security, integration, features, qa, release docs
-server/            legacy Express code — not deployed, kept for reference
+docs/              deployment, security, integration, features, qa, release, audit docs
 ```
 
 ## Getting Started
@@ -89,7 +88,7 @@ Full contracts: `frontend/.env.example`, `backend/.env.example`, `docs/deploymen
 ## Testing
 
 ```bash
-cd backend  && mvn test          # 181 tests — auth, RBAC, tenant isolation, subscriptions, scheduler
+cd backend  && mvn test          # 182 tests — auth, RBAC, tenant isolation, subscriptions, scheduler
 cd frontend && npx vitest run    # 113 tests
 cd frontend && npm run lint      # 0 errors
 cd frontend && npm run build     # production bundle

@@ -97,7 +97,12 @@ public class ClassController {
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .filter(x -> orgContext.canSeeBranch(m, x.getBranchId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        classRepository.delete(c);
+        try {
+            classRepository.delete(c);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "class has bookings and cannot be deleted");
+        }
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 

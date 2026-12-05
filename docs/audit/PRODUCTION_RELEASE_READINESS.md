@@ -81,7 +81,7 @@ Repo → Settings → Branches → Add rule for `main`: require pull request, re
 
 ## 10. Files changed this round
 
-None — verification only, plus this report (`docs/audit/ROUND_4_PRODUCTION_RELEASE_READINESS.md`, uncommitted).
+None — verification only, plus this report (`docs/audit/PRODUCTION_RELEASE_READINESS.md`, uncommitted).
 
 ## 11. Outstanding risks
 

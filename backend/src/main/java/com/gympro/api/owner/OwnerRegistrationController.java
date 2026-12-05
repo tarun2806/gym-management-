@@ -116,7 +116,11 @@ public class OwnerRegistrationController {
         o.setSettings(settingsJson(body));
         o.setCreatedAt(Instant.now());
         o.setUpdatedAt(Instant.now());
-        organizationRepository.save(o);
+        try {
+            organizationRepository.save(o);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "organization slug already exists");
+        }
 
         OrganizationMembership m = new OrganizationMembership();
         m.setId(p.uid() + ":" + orgId);

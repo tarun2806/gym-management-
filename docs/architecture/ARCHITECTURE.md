@@ -19,7 +19,7 @@ Spring Boot API (Render, Docker, Java 25)
         │
         ▼ JDBC + TLS
 TiDB Cloud MySQL (schema gympro)
-  Flyway V1–V8 migrations · Hibernate ddl-auto=validate · open-in-view=false
+  Flyway V1–V11 migrations · Hibernate ddl-auto=validate · open-in-view=false
 ```
 
 ## Identity model

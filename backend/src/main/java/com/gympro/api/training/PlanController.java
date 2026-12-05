@@ -2,8 +2,12 @@ package com.gympro.api.training;
 
 import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.DietPlan;
+import com.gympro.api.model.Member;
+import com.gympro.api.model.Trainer;
 import com.gympro.api.model.WorkoutPlan;
 import com.gympro.api.repository.DietPlanRepository;
+import com.gympro.api.repository.MemberRepository;
+import com.gympro.api.repository.TrainerRepository;
 import com.gympro.api.repository.WorkoutPlanRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -22,14 +26,38 @@ public class PlanController {
 
     private final WorkoutPlanRepository workoutRepository;
     private final DietPlanRepository dietRepository;
+    private final MemberRepository memberRepository;
+    private final TrainerRepository trainerRepository;
     private final OrgContextService orgContext;
 
     public PlanController(WorkoutPlanRepository workoutRepository,
                           DietPlanRepository dietRepository,
+                          MemberRepository memberRepository,
+                          TrainerRepository trainerRepository,
                           OrgContextService orgContext) {
         this.workoutRepository = workoutRepository;
         this.dietRepository = dietRepository;
+        this.memberRepository = memberRepository;
+        this.trainerRepository = trainerRepository;
         this.orgContext = orgContext;
+    }
+
+    /** Referenced member/trainer must exist AND belong to this org — a
+     *  cross-tenant id would leak the plan through /api/me self-service. */
+    private void requireOrgMember(String orgId, String memberId) {
+        if (memberId == null || memberId.isBlank()) return;
+        memberRepository.findById(memberId)
+                .filter(mm -> orgId.equals(mm.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "member_id does not belong to this organization"));
+    }
+
+    private void requireOrgTrainer(String orgId, String trainerId) {
+        if (trainerId == null || trainerId.isBlank()) return;
+        trainerRepository.findById(trainerId)
+                .filter(t -> orgId.equals(t.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "trainer_id does not belong to this organization"));
     }
 
     // ─── Workout plans ───────────────────────────────────────────────────────
@@ -44,6 +72,8 @@ public class PlanController {
     public WorkoutPlan createWorkout(@RequestHeader("X-Org-Id") String orgId,
                                      @RequestBody Map<String, Object> body) {
         orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff", "trainer");
+        requireOrgMember(orgId, str(body, "member_id"));
+        requireOrgTrainer(orgId, str(body, "trainer_id"));
         WorkoutPlan p = new WorkoutPlan();
         p.setId(UUID.randomUUID().toString());
         p.setOrganizationId(orgId);
@@ -72,8 +102,14 @@ public class PlanController {
         WorkoutPlan p = workoutRepository.findById(id)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (body.containsKey("member_id")) p.setMemberId(str(body, "member_id"));
-        if (body.containsKey("trainer_id")) p.setTrainerId(str(body, "trainer_id"));
+        if (body.containsKey("member_id")) {
+            requireOrgMember(orgId, str(body, "member_id"));
+            p.setMemberId(str(body, "member_id"));
+        }
+        if (body.containsKey("trainer_id")) {
+            requireOrgTrainer(orgId, str(body, "trainer_id"));
+            p.setTrainerId(str(body, "trainer_id"));
+        }
         if (body.containsKey("name")) p.setName(str(body, "name"));
         if (body.containsKey("description")) p.setDescription(str(body, "description"));
         if (body.containsKey("objective")) p.setObjective(str(body, "objective"));
@@ -108,6 +144,7 @@ public class PlanController {
     public DietPlan createDiet(@RequestHeader("X-Org-Id") String orgId,
                                @RequestBody Map<String, Object> body) {
         orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff", "trainer");
+        requireOrgMember(orgId, str(body, "member_id"));
         DietPlan p = new DietPlan();
         p.setId(UUID.randomUUID().toString());
         p.setOrganizationId(orgId);
@@ -133,7 +170,10 @@ public class PlanController {
         DietPlan p = dietRepository.findById(id)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (body.containsKey("member_id")) p.setMemberId(str(body, "member_id"));
+        if (body.containsKey("member_id")) {
+            requireOrgMember(orgId, str(body, "member_id"));
+            p.setMemberId(str(body, "member_id"));
+        }
         if (body.containsKey("date")) p.setDate(date(body, "date"));
         if (body.containsKey("calories")) p.setCalories(intVal(body, "calories"));
         if (body.containsKey("macros")) p.setMacros(str(body, "macros"));
@@ -176,6 +216,11 @@ public class PlanController {
 
     private static LocalDate date(Map<String, Object> b, String k) {
         String v = str(b, k);
-        return v != null && !v.isBlank() ? LocalDate.parse(v) : null;
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date: " + k);
+        }
     }
 }

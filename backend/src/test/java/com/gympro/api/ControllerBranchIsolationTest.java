@@ -94,7 +94,7 @@ class ControllerBranchIsolationTest {
     @Test
     void invoiceListOrgWide() {
         login("org1", null, "org_admin");
-        var c = new InvoiceController(invoiceRepo, orgContext);
+        var c = new InvoiceController(invoiceRepo, memberRepo, orgContext);
         when(invoiceRepo.findByOrganizationId("org1")).thenReturn(List.of());
         c.list("org1");
         verify(invoiceRepo).findByOrganizationId("org1");
@@ -131,7 +131,7 @@ class ControllerBranchIsolationTest {
     @Test
     void ptPackagesListBranchScoped() {
         login("org1", "bA", "trainer");
-        var c = new PtController(packageRepo, sessionRepo, orgContext);
+        var c = new PtController(packageRepo, sessionRepo, memberRepo, trainerRepo, orgContext);
         when(packageRepo.findByOrganizationIdAndBranchId("org1", "bA")).thenReturn(List.of());
         c.listPackages("org1");
         verify(packageRepo).findByOrganizationIdAndBranchId("org1", "bA");
@@ -255,11 +255,11 @@ class ControllerBranchIsolationTest {
         login("org1", null, "member");
         // Org-wide member list (PII), payments and invoices must 403 for members.
         var members = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
         assertEquals(403, statusOf(() -> members.list("org1", null, null)));
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
-        var invoices = new InvoiceController(invoiceRepo, orgContext);
+        var invoices = new InvoiceController(invoiceRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> invoices.list("org1")));
         var payroll = new PayrollController(payrollRepo, orgContext);
         assertEquals(403, statusOf(() -> payroll.list("org1")));
@@ -275,7 +275,7 @@ class ControllerBranchIsolationTest {
     void staffReadsOpsDataButNotFinances() {
         login("org1", null, "staff");
         // Staff keep operational reads (invoices, members, attendance)…
-        var invoices = new InvoiceController(invoiceRepo, orgContext);
+        var invoices = new InvoiceController(invoiceRepo, memberRepo, orgContext);
         when(invoiceRepo.findByOrganizationId("org1")).thenReturn(List.of());
         assertDoesNotThrow(() -> invoices.list("org1"));
         // …but payroll/payments/expenses are owner+admin only.
@@ -293,13 +293,14 @@ class ControllerBranchIsolationTest {
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
         var members = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
         assertEquals(403, statusOf(() -> members.list("org1", null, null)));
         var attendance = new AttendanceController(attendanceRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> attendance.list("org1", null)));
         // Trainers keep plan-management reads.
         var plans = new com.gympro.api.training.PlanController(
-                mock(WorkoutPlanRepository.class), mock(DietPlanRepository.class), orgContext);
+                mock(WorkoutPlanRepository.class), mock(DietPlanRepository.class),
+                memberRepo, trainerRepo, orgContext);
         assertDoesNotThrow(() -> plans.listWorkouts("org1"));
     }
 
@@ -317,7 +318,7 @@ class ControllerBranchIsolationTest {
     void memberUpdateOtherBranchDenied() {
         login("org1", "bA", "staff");
         var c = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
         var m = new com.gympro.api.model.Member();
         m.setOrganizationId("org1"); m.setBranchId("bB");
         when(memberRepo.findById("m1")).thenReturn(java.util.Optional.of(m));
@@ -329,7 +330,7 @@ class ControllerBranchIsolationTest {
     @Test
     void ptSessionStatusOtherBranchDenied() {
         login("org1", "bA", "staff");
-        var c = new PtController(packageRepo, sessionRepo, orgContext);
+        var c = new PtController(packageRepo, sessionRepo, memberRepo, trainerRepo, orgContext);
         var s = new com.gympro.api.model.PtSession();
         s.setOrganizationId("org1"); s.setBranchId("bB");
         when(sessionRepo.findById("s1")).thenReturn(java.util.Optional.of(s));

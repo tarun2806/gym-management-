@@ -9,13 +9,13 @@ class ApiError extends Error {
   }
 }
 async function token() {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   return user ? user.getIdToken() : null;
 }
 function tenantHeaders(scope) {
   const headers = {};
   let orgId = scope?.orgId;
-  if (!orgId && auth.currentUser) {
+  if (!orgId && auth?.currentUser) {
     try {
       orgId = window.localStorage.getItem(`gympro:org:${auth.currentUser.uid}`);
     } catch {

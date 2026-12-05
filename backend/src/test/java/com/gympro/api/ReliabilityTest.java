@@ -32,7 +32,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /** Phase 6 — payment idempotency, subscription history, org timezone. */
-class Phase6ReliabilityTest {
+class ReliabilityTest {
 
     private OrgContextService orgContext;
     private MemberRepository memberRepo;
@@ -114,7 +114,8 @@ class Phase6ReliabilityTest {
 
         var c = new MemberController(memberRepo,
                 mock(MemberInvitationRepository.class), orgContext,
-                mock(EmailService.class), subRepo, planRepo);
+                mock(EmailService.class), subRepo, planRepo,
+                mock(TrainerRepository.class));
         var body = Map.<String, Object>of(
                 "name", "Asha", "plan_id", "pl1", "plan_name", "Monthly",
                 "start_date", "2026-12-01", "expiry_date", "2027-01-01");
@@ -141,10 +142,14 @@ class Phase6ReliabilityTest {
         prev.setId("sub-old"); prev.setStatus("active");
         when(subRepo.findFirstByMemberIdAndStatusOrderByCreatedAtDesc("mem1", "active"))
                 .thenReturn(Optional.of(prev));
+        MembershipPlan newPlan = new MembershipPlan();
+        newPlan.setId("new-plan"); newPlan.setOrganizationId("org1");
+        when(planRepo.findById("new-plan")).thenReturn(Optional.of(newPlan));
 
         var c = new MemberController(memberRepo,
                 mock(MemberInvitationRepository.class), orgContext,
-                mock(EmailService.class), subRepo, planRepo);
+                mock(EmailService.class), subRepo, planRepo,
+                mock(TrainerRepository.class));
         c.update("org1", "mem1", Map.of("plan_id", "new-plan"));
 
         assertEquals("cancelled", prev.getStatus());

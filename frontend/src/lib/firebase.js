@@ -1,6 +1,5 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
 const env = import.meta.env;
 const requiredKeys = [
   "VITE_FIREBASE_API_KEY",
@@ -25,7 +24,6 @@ const firebaseConfig = {
 // the UI surfaces as a fallback message.
 let app = null;
 let auth = null;
-let db = null;
 let firebaseConfigError = null;
 if (missing.length > 0) {
   firebaseConfigError = `Firebase is not configured: missing ${missing.join(", ")}. Set the VITE_FIREBASE_* environment variables and rebuild.`;
@@ -33,14 +31,12 @@ if (missing.length > 0) {
   try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
-    db = getFirestore(app);
   } catch (error) {
     firebaseConfigError = `Firebase failed to initialize: ${error?.message || "unknown error"}`;
   }
 }
 export {
   auth,
-  db,
   app,
   firebaseConfig,
   firebaseConfigError

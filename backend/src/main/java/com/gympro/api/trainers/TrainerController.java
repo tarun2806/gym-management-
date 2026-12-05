@@ -89,7 +89,12 @@ public class TrainerController {
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .filter(x -> orgContext.canSeeBranch(m, x.getBranchId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        trainerRepository.delete(t);
+        try {
+            trainerRepository.delete(t);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "trainer is assigned to members, workout plans, or PT sessions and cannot be deleted");
+        }
         return ResponseEntity.noContent().build();
     }
 

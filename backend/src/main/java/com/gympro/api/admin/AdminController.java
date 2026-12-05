@@ -237,10 +237,19 @@ public class AdminController {
         return Map.of("organization_id", orgId, "new_owner", targetUserId);
     }
 
-    /** User profile lookup — owner/admin only. Returns a safe view (no credentials or private fields). */
+    /** True when the user holds any membership row in this org. */
+    private boolean hasOrgMembership(String orgId, String userId) {
+        return membershipRepository.findByOrganizationId(orgId).stream()
+                .anyMatch(x -> x.getUserId().equals(userId));
+    }
+
+    /** User profile lookup — owner/admin only, org members only. Safe view (no credentials). */
     @GetMapping("/users/{userId}")
     public Map<String, Object> user(@RequestHeader("X-Org-Id") String orgId, @PathVariable String userId) {
         orgContext.requireRole(orgId, "org_owner", "org_admin");
+        if (!hasOrgMembership(orgId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "user not found");
+        }
         return userView(userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
@@ -315,7 +324,12 @@ public class AdminController {
         m.setStatus("active");
         m.setJoinedAt(Instant.now());
         m.setInvitedBy(caller.getUserId());
-        return membershipRepository.save(m);
+        try {
+            return membershipRepository.save(m);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "membership already exists — use the role endpoint to change it");
+        }
     }
 
     /** Upsert a user profile (called after Firebase Auth account creation). */
@@ -325,12 +339,18 @@ public class AdminController {
                            @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
         assertCanManageUser(orgId, caller, userId);
-        User u = userRepository.findById(userId).orElseGet(() -> {
-            User n = new User();
-            n.setId(userId);
-            n.setCreatedAt(Instant.now());
-            return n;
-        });
+        User existing = userRepository.findById(userId).orElse(null);
+        // Creating a brand-new profile is allowed (onboarding flow); editing
+        // an existing account requires the user to belong to this org —
+        // otherwise an admin could rewrite another tenant's user profile.
+        if (existing != null && !hasOrgMembership(orgId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "user not found");
+        }
+        User u = existing != null ? existing : new User();
+        if (existing == null) {
+            u.setId(userId);
+            u.setCreatedAt(Instant.now());
+        }
         if (body.get("email") != null) u.setEmail(String.valueOf(body.get("email")));
         if (body.get("username") != null) u.setUsername(String.valueOf(body.get("username")));
         // email_verified is owned by FirebaseTokenFilter — never client-writable.
@@ -351,6 +371,9 @@ public class AdminController {
                               @RequestBody Map<String, Object> body) {
         OrganizationMembership caller = orgContext.requireRole(orgId, "org_owner", "org_admin");
         assertCanManageUser(orgId, caller, userId);
+        if (!hasOrgMembership(orgId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "user not found");
+        }
         User u = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String status = str(body, "status");
@@ -376,7 +399,12 @@ public class AdminController {
             assertNotLastActiveOwner(orgId, m);
         }
         mine.forEach(membershipRepository::delete);
-        userRepository.deleteById(userId);
+        try {
+            userRepository.deleteById(userId);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "user still has memberships in other organizations");
+        }
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 

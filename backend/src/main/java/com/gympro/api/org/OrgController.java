@@ -72,7 +72,11 @@ public class OrgController {
         b.setOrganizationId(orgId);
         b.setName(String.valueOf(body.getOrDefault("name", "")));
         b.setAddress(body.get("address") != null ? body.get("address").toString() : null);
-        b.setManagerId(body.get("manager_id") != null ? body.get("manager_id").toString() : null);
+        // Blank manager_id must become NULL — "" would violate fk_branch_manager.
+        String managerId = str(body, "manager_id");
+        if (managerId != null && managerId.isBlank()) managerId = null;
+        requireOrgManager(orgId, managerId);
+        b.setManagerId(managerId);
         b.setStatus("active");
         if (b.getName().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name is required");
@@ -90,7 +94,12 @@ public class OrgController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (body.containsKey("name")) b.setName(String.valueOf(body.get("name")));
         if (body.containsKey("address")) b.setAddress(str(body, "address"));
-        if (body.containsKey("manager_id")) b.setManagerId(str(body, "manager_id"));
+        if (body.containsKey("manager_id")) {
+            String managerId = str(body, "manager_id");
+            if (managerId != null && managerId.isBlank()) managerId = null;
+            requireOrgManager(orgId, managerId);
+            b.setManagerId(managerId);
+        }
         if (body.containsKey("status")) b.setStatus(str(body, "status"));
         if (body.containsKey("phone")) b.setPhone(str(body, "phone"));
         if (body.containsKey("capacity")) b.setCapacity(intVal(body, "capacity"));
@@ -105,7 +114,12 @@ public class OrgController {
         Branch b = branchRepository.findById(branchId)
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        branchRepository.delete(b);
+        try {
+            branchRepository.delete(b);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "branch has related records and cannot be deleted");
+        }
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
@@ -128,7 +142,7 @@ public class OrgController {
         }
         String slug = str(body, "slug") != null ? str(body, "slug")
                 : name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
-        if (organizationRepository.findById(slug).isPresent()) {
+        if (organizationRepository.findBySlug(slug).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "slug already exists");
         }
 
@@ -160,7 +174,11 @@ public class OrgController {
         }
         o.setCreatedAt(Instant.now());
         o.setUpdatedAt(Instant.now());
-        organizationRepository.save(o);
+        try {
+            organizationRepository.save(o);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "slug already exists");
+        }
 
         OrganizationMembership m = new OrganizationMembership();
         m.setId(p.uid() + ":" + o.getId());
@@ -231,9 +249,14 @@ public class OrgController {
         }
         organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        membershipRepository.findByOrganizationId(orgId).forEach(membershipRepository::delete);
-        branchRepository.findByOrganizationId(orgId).forEach(branchRepository::delete);
-        organizationRepository.deleteById(orgId);
+        try {
+            membershipRepository.findByOrganizationId(orgId).forEach(membershipRepository::delete);
+            branchRepository.findByOrganizationId(orgId).forEach(branchRepository::delete);
+            organizationRepository.deleteById(orgId);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "organization has business records and cannot be deleted");
+        }
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
@@ -270,6 +293,18 @@ public class OrgController {
             membershipRepository.save(m);
         }
         return Map.of("organization_id", orgId, "left", true);
+    }
+
+    /** branches.manager_id is a FK to users — the user must hold a
+     *  membership in THIS org so a branch cannot point at another tenant. */
+    private void requireOrgManager(String orgId, String managerId) {
+        if (managerId == null || managerId.isBlank()) return;
+        boolean ok = membershipRepository.findByOrganizationId(orgId).stream()
+                .anyMatch(m -> managerId.equals(m.getUserId()));
+        if (!ok) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "manager_id is not a member of this organization");
+        }
     }
 
     private static String str(Map<String, Object> b, String k) {

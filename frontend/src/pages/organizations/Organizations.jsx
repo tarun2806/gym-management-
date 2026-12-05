@@ -151,7 +151,7 @@ const Organizations = () => {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Organizations</h1>
           <p className="text-slate-500 mt-1 text-sm sm:text-base">Manage gym organizations.</p>
         </div>
-        {(can("admin") || can("organizations.manage")) && <Button variant="primary" className="rounded-xl bg-slate-900 hover:bg-black px-6 h-10 border-0 shadow-md text-sm" icon={Plus} onClick={() => setShowAddModal(true)}>
+        {user?.platformAdmin && <Button variant="primary" className="rounded-xl bg-slate-900 hover:bg-black px-6 h-10 border-0 shadow-md text-sm" icon={Plus} onClick={() => setShowAddModal(true)}>
             Add Organization
           </Button>}
       </div>

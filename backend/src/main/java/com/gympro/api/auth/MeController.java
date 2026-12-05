@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -23,17 +24,26 @@ public class MeController {
 
     private final OrganizationMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MeController(OrganizationMembershipRepository membershipRepository,
-                        UserRepository userRepository) {
+                        UserRepository userRepository,
+                        JdbcTemplate jdbcTemplate) {
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
+    /** Liveness/readiness: reports unhealthy when the database is unreachable. */
     @GetMapping("/health")
-    public Map<String, Object> health() {
-        return Map.of("status", "ok");
+    public ResponseEntity<Map<String, Object>> health() {
+        try {
+            jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+            return ResponseEntity.ok(Map.of("status", "ok"));
+        } catch (Exception e) {
+            return ResponseEntity.status(503).body(Map.of("status", "unavailable"));
+        }
     }
 
     /** Full membership rows for the caller — drives the org/branch context. */

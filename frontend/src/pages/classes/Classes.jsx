@@ -97,7 +97,7 @@ const Classes = () => {
     }
   };
   const getClassIcon = (type) => {
-    switch (type.toLowerCase()) {
+    switch ((type || "").toLowerCase()) {
       case "yoga":
         return Smile;
       case "zumba":
@@ -109,7 +109,9 @@ const Classes = () => {
     }
   };
   const filteredClasses = classes.filter(
-    (c) => c.name.toLowerCase().includes(searchTerm.toLowerCase()) || c.instructor.toLowerCase().includes(searchTerm.toLowerCase())
+    (c) => (c.name || "").toLowerCase().includes(searchTerm.toLowerCase()) || (c.instructor || "").toLowerCase().includes(searchTerm.toLowerCase())
+  ).filter(
+    (c) => selectedFilter === "all" || (c.type || "").toLowerCase() === selectedFilter.toLowerCase()
   );
   return <div className="space-y-10 pb-20 animate-in fade-in duration-500 text-slate-900">
       <div className="flex flex-col md:flex-row items-center justify-between gap-6">

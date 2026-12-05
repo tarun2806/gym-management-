@@ -1,9 +1,7 @@
-import { Timestamp } from "firebase/firestore";
 function toISO(value) {
   if (!value) return "";
   if (typeof value === "string") return value;
   if (typeof value === "number") return new Date(value).toISOString();
-  if (value instanceof Timestamp) return value.toDate().toISOString();
   if ("seconds" in value) return new Date(value.seconds * 1e3).toISOString();
   return "";
 }

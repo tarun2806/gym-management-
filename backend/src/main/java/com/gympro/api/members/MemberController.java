@@ -12,6 +12,7 @@ import com.gympro.api.repository.MemberInvitationRepository;
 import com.gympro.api.repository.MemberRepository;
 import com.gympro.api.repository.MemberSubscriptionRepository;
 import com.gympro.api.repository.MembershipPlanRepository;
+import com.gympro.api.repository.TrainerRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -39,19 +40,41 @@ public class MemberController {
     private final EmailService emailService;
     private final MemberSubscriptionRepository subscriptionRepository;
     private final MembershipPlanRepository planRepository;
+    private final TrainerRepository trainerRepository;
 
     public MemberController(MemberRepository memberRepository,
                             MemberInvitationRepository inviteRepository,
                             OrgContextService orgContext,
                             EmailService emailService,
                             MemberSubscriptionRepository subscriptionRepository,
-                            MembershipPlanRepository planRepository) {
+                            MembershipPlanRepository planRepository,
+                            TrainerRepository trainerRepository) {
         this.memberRepository = memberRepository;
         this.inviteRepository = inviteRepository;
         this.orgContext = orgContext;
         this.emailService = emailService;
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
+        this.trainerRepository = trainerRepository;
+    }
+
+    /** Referenced trainer/plan must belong to this org — members.trainer_id
+     *  and members.plan_id are global FKs, so an unchecked id creates a
+     *  cross-tenant reference. */
+    private void requireOrgTrainer(String orgId, String trainerId) {
+        if (trainerId == null || trainerId.isBlank()) return;
+        trainerRepository.findById(trainerId)
+                .filter(t -> orgId.equals(t.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "trainer_id does not belong to this organization"));
+    }
+
+    private void requireOrgPlan(String orgId, String planId) {
+        if (planId == null || planId.isBlank()) return;
+        planRepository.findById(planId)
+                .filter(p -> orgId.equals(p.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "plan_id does not belong to this organization"));
     }
 
     @GetMapping
@@ -114,6 +137,8 @@ public class MemberController {
         member.setPhone(str(body, "phone"));
         member.setMembershipType(str(body, "membership_type"));
         member.setStatus(strOr(body, "status", "Active"));
+        requireOrgTrainer(orgId, str(body, "trainer_id"));
+        requireOrgPlan(orgId, str(body, "plan_id"));
         member.setTrainerId(str(body, "trainer_id"));
         member.setPlanId(str(body, "plan_id"));
         member.setPlanName(str(body, "plan_name"));
@@ -164,8 +189,14 @@ public class MemberController {
         if (body.containsKey("phone")) member.setPhone(str(body, "phone"));
         if (body.containsKey("status")) member.setStatus(str(body, "status"));
         if (body.containsKey("membership_type")) member.setMembershipType(str(body, "membership_type"));
-        if (body.containsKey("trainer_id")) member.setTrainerId(str(body, "trainer_id"));
-        if (body.containsKey("plan_id")) member.setPlanId(str(body, "plan_id"));
+        if (body.containsKey("trainer_id")) {
+            requireOrgTrainer(orgId, str(body, "trainer_id"));
+            member.setTrainerId(str(body, "trainer_id"));
+        }
+        if (body.containsKey("plan_id")) {
+            requireOrgPlan(orgId, str(body, "plan_id"));
+            member.setPlanId(str(body, "plan_id"));
+        }
         if (body.containsKey("plan_name")) member.setPlanName(str(body, "plan_name"));
         if (body.containsKey("expiry_date")) member.setExpiryDate(date(body, "expiry_date"));
         Member saved = memberRepository.save(member);
@@ -190,7 +221,12 @@ public class MemberController {
                 .filter(x -> x.getOrganizationId().equals(orgId))
                 .filter(x -> orgContext.canSeeBranch(m, x.getBranchId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        memberRepository.delete(member);
+        try {
+            memberRepository.delete(member);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "member has related records (attendance, payments, bookings) and cannot be deleted");
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -261,6 +297,11 @@ public class MemberController {
 
     private static LocalDate date(Map<String, Object> b, String k) {
         String v = str(b, k);
-        return v != null && !v.isBlank() ? LocalDate.parse(v) : null;
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date: " + k);
+        }
     }
 }

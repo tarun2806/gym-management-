@@ -223,8 +223,6 @@ const DietPlans = () => {
           macros: macroSplit,
           goals: formData.goal,
           description: `Automated Nutritional Strategy: ${goalDesc} Designed for a ${formData.age}-year-old ${formData.gender} weighing ${formData.weight}kg.`,
-          org_id: "default-org",
-          // TODO: Set from organization context
           dietPreference: formData.dietPreference,
           member_id: formData.member_id || void 0,
           meals: {

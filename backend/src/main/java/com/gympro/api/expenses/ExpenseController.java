@@ -109,6 +109,11 @@ public class ExpenseController {
 
     private static LocalDate date(Map<String, Object> b, String k) {
         String v = str(b, k);
-        return v != null && !v.isBlank() ? LocalDate.parse(v) : null;
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date: " + k);
+        }
     }
 }

@@ -104,7 +104,7 @@ const Trainers = () => {
     }
   };
   const filteredTrainers = trainers.filter((trainer) => {
-    const matchesSearch = trainer.name.toLowerCase().includes(searchTerm.toLowerCase()) || trainer.specialization.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (trainer.name || "").toLowerCase().includes(searchTerm.toLowerCase()) || (trainer.specialization || "").toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = selectedFilter === "all" || trainer.status.toLowerCase() === selectedFilter;
     return matchesSearch && matchesFilter;
   });

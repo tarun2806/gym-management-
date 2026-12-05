@@ -41,7 +41,12 @@ public class AttendanceController {
                                  @RequestParam(required = false) String date) {
         OrganizationMembership m = orgContext.requireOps(orgId);
         String branch = orgContext.readBranchScope(m);
-        LocalDate d = date != null ? LocalDate.parse(date) : LocalDate.now(orgContext.orgZone(orgId));
+        LocalDate d;
+        try {
+            d = date != null ? LocalDate.parse(date) : LocalDate.now(orgContext.orgZone(orgId));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date");
+        }
         List<Attendance> rows = attendanceRepository.findInRange(orgId,
                 d.atStartOfDay(), d.plusDays(1).atStartOfDay());
         return branch != null ? rows.stream()

@@ -27,7 +27,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /** Phase 5 — payment integrity, attendance eligibility, plan attributes. */
-class Phase5OperationsTest {
+class OperationsTest {
 
     private OrgContextService orgContext;
     private MemberRepository memberRepo;

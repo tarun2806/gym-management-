@@ -27,7 +27,7 @@ Phase 2 added 5 tests in `PlatformAdminAccessTest` (vendor authz, key lifecycle 
 
 | ID | Severity | Status | Description | Resolution |
 |---|---|---|---|---|
-| P5-1 | Medium | **FIXED (Phase 5)** | `POST /api/payments` stored client-supplied `status` verbatim (any string) and never validated `member_id` against the org | Status whitelist (`completed/pending/failed/refunded`) + member↔org check (400); covered by `Phase5OperationsTest` |
+| P5-1 | Medium | **FIXED (Phase 5)** | `POST /api/payments` stored client-supplied `status` verbatim (any string) and never validated `member_id` against the org | Status whitelist (`completed/pending/failed/refunded`) + member↔org check (400); covered by `OperationsTest` |
 | P5-2 | Medium | **FIXED (Phase 5)** | No payment-method/transaction-ref/actor fields on `Payment`; UI couldn't record UPI refs | V10 columns `payment_method`/`transaction_ref`/`recorded_by`; method whitelist; Payments.jsx form updated |
 | P5-3 | Medium | **FIXED (Phase 5)** | `AttendanceController.checkIn` did not verify member status — inactive members could check in | 409 unless member `status == "Active"`; test added |
 | P5-4 | Low | **FIXED (Phase 5)** | `MembershipPlan` lacked description/currency/billing-type; dashboard lacked expiry/pending-payment aggregates | V10 columns + entity/controller fields; `expired_members`, `expiring_soon`, `pending_payments` in `/api/dashboard` |
@@ -35,7 +35,7 @@ Phase 2 added 5 tests in `PlatformAdminAccessTest` (vendor authz, key lifecycle 
 | P5-6 | Low | **OPEN** | Subscriptions are member fields, not a normalized entity — no multi-plan history or renewal audit trail | Documented; acceptable for current scope |
 | P5-7 | Info | **OPEN** | Attendance day boundaries use server timezone; no org timezone setting | Documented limitation |
 
-Tests added: 10 in `Phase5OperationsTest`. Backend suite now 151/151; frontend 113/113.
+Tests added: 10 in `OperationsTest`. Backend suite now 151/151; frontend 113/113.
 
 ## Phase 6 additions
 
@@ -49,7 +49,7 @@ Tests added: 10 in `Phase5OperationsTest`. Backend suite now 151/151; frontend 1
 | P6-6 | Info | **OPEN** | TiDB Cloud backup/PITR not verified from repo | Manual action in TiDB console before prod migration |
 | P6-7 | Info | **OPEN** | Attendance stores org-local `LocalDateTime`, not UTC instants | Documented; future migration recommended |
 
-Tests added: 6 in `Phase6ReliabilityTest`. Backend suite now 157/157; frontend 113/113; Playwright 39 pass / 28 skipped / 0 fail.
+Tests added: 6 in `ReliabilityTest`. Backend suite now 157/157; frontend 113/113; Playwright 39 pass / 28 skipped / 0 fail.
 
 ## Phase 7 additions
 

@@ -73,8 +73,16 @@ public class MemberSelfController {
         PageRequest pr = PageRequest.of(Math.max(page, 0), 20);
         Page<?> result;
         if (from != null && to != null) {
+            LocalDateTime fromT;
+            LocalDateTime toT;
+            try {
+                fromT = LocalDateTime.parse(from);
+                toT = LocalDateTime.parse(to);
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid from/to datetime");
+            }
             result = attendanceRepo.findByMemberIdAndCheckInBetweenOrderByCheckInDesc(
-                    m.getId(), LocalDateTime.parse(from), LocalDateTime.parse(to), pr);
+                    m.getId(), fromT, toT, pr);
         } else {
             result = attendanceRepo.findByMemberIdOrderByCheckInDesc(m.getId(), pr);
         }

@@ -13,7 +13,7 @@ Manual setup only — nothing here has been executed. All values are placeholder
    - **Output Directory**: `dist` (default)
    - **Node.js**: 22.x (CI uses 22)
 4. `frontend/vercel.json` already provides: SPA rewrite `/* → /index.html` + security headers (nosniff, DENY, Referrer-Policy). No dashboard changes needed for routing.
-5. Add env vars (Production scope) — see `PHASE_4_ENVIRONMENT_VARIABLE_MASTER.md` Table A. `VITE_API_BASE_URL` must be the Render backend URL — **deploy backend first or update + redeploy after**.
+5. Add env vars (Production scope) — see `ENVIRONMENT_VARIABLE_MASTER.md` Table A. `VITE_API_BASE_URL` must be the Render backend URL — **deploy backend first or update + redeploy after**.
 6. Deploy → note the `https://<project>.vercel.app` URL → this becomes `CORS_ALLOWED_ORIGINS` on Render.
 
 ## STEP 2 — Render (backend)
@@ -36,7 +36,7 @@ Manual setup only — nothing here has been executed. All values are placeholder
 
 ## STEP 3 — MySQL provider
 
-See `PHASE_4_MYSQL_PROVIDER_COMPARISON.md`. Short version:
+See `MYSQL_PROVIDER_COMPARISON.md`. Short version:
 - **Demo (₹0)**: Enzonic free MySQL 8.4 — https://enzonic.dev (no card; US region; scale-to-zero after 5 min idle; 1-day backup retention)
 - **Launch (≈₹440/mo)**: Aiven MySQL Developer — https://aiven.io ($5/mo, always-on, 8 GB, daily backups)
 - Provision an **empty** database + dedicated user scoped to that schema. Never reuse dev/E2E databases.

@@ -4,6 +4,7 @@ import com.gympro.api.auth.OrgContextService;
 import com.gympro.api.model.Invoice;
 import com.gympro.api.model.OrganizationMembership;
 import com.gympro.api.repository.InvoiceRepository;
+import com.gympro.api.repository.MemberRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,10 +22,14 @@ import java.util.UUID;
 public class InvoiceController {
 
     private final InvoiceRepository invoiceRepository;
+    private final MemberRepository memberRepository;
     private final OrgContextService orgContext;
 
-    public InvoiceController(InvoiceRepository invoiceRepository, OrgContextService orgContext) {
+    public InvoiceController(InvoiceRepository invoiceRepository,
+                             MemberRepository memberRepository,
+                             OrgContextService orgContext) {
         this.invoiceRepository = invoiceRepository;
+        this.memberRepository = memberRepository;
         this.orgContext = orgContext;
     }
 
@@ -52,7 +57,18 @@ public class InvoiceController {
         i.setOrganizationId(orgId);
         i.setBranchId(orgContext.resolveBranchId(orgId, m, body.get("branch_id")));
         i.setInvoiceNumber(number);
-        i.setMemberId(str(body, "member_id"));
+        String memberId = str(body, "member_id");
+        if (memberId == null || memberId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member_id is required");
+        }
+        // The billed member must belong to this org — invoices.member_id is
+        // exposed to the member via /api/me/invoices, so a cross-tenant id
+        // would leak the invoice to another gym's member.
+        memberRepository.findById(memberId)
+                .filter(mm -> orgId.equals(mm.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "member_id does not belong to this organization"));
+        i.setMemberId(memberId);
         i.setAmount(amount(body));
         i.setStatus(strOr(body, "status", "draft"));
         i.setDueDate(date(body, "due_date"));
@@ -130,6 +146,11 @@ public class InvoiceController {
 
     private static LocalDate date(Map<String, Object> b, String k) {
         String v = str(b, k);
-        return v != null && !v.isBlank() ? LocalDate.parse(v) : null;
+        if (v == null || v.isBlank()) return null;
+        try {
+            return LocalDate.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid date: " + k);
+        }
     }
 }

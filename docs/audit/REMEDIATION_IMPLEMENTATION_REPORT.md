@@ -7,7 +7,7 @@ Date: 2026-12-04 · Auditor: Devin
 **Plan-delete referential integrity fix**
 - `MembershipPlanController.delete` now checks `memberRepository.existsByPlanId(id)` and `subscriptionRepository.existsByPlanId(id)`; returns **409 CONFLICT** ("deactivate it instead") when referenced — previously the FK constraint produced an unhandled 500.
 - New repo methods: `MemberRepository.existsByPlanId`, `MemberSubscriptionRepository.existsByPlanId`.
-- Regression test `planDeleteRejectsReferencedPlan` added to `Phase5OperationsTest` (11/11 pass).
+- Regression test `planDeleteRejectsReferencedPlan` added to `OperationsTest` (11/11 pass).
 
 ## API coverage verified (already existed — no duplicates added)
 
@@ -35,7 +35,7 @@ No changes this round — Round 2 lockdown already denies all legacy business co
 Safe path: owner re-enters via admin UI (simplest, ~5 min) OR console-export Firestore → JSON → `MIGRATION_IMPORT_DIR` one-shot importer. Rollback: Firestore untouched; MySQL rows are additive.
 
 ## Test results
-- `Phase5OperationsTest`: 11/11 (incl. new 409 test)
+- `OperationsTest`: 11/11 (incl. new 409 test)
 - Full `mvn clean test`: **182/182** pass (was 181; +1 regression test)
 - Frontend Vitest 113/113, ESLint 0 errors, build PASS (unchanged this round)
 - Rules emulator: 149/149

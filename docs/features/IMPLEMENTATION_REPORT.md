@@ -25,7 +25,7 @@ No weakening; all controls verified in Phase 1/4 audits remain intact.
 None — no code defects discovered. All gaps are business-rule or credential gaps.
 
 ## Files created (8 docs)
-`docs/features/`: FEATURE_COMPLETION_MATRIX, SUBSCRIPTION_WORKFLOWS, MEMBER_AND_MEMBERSHIP_WORKFLOWS, GYM_OPERATIONS_WORKFLOWS, PAYMENT_WORKFLOWS, NOTIFICATION_WORKFLOWS, BUSINESS_DECISIONS_REQUIRED, PHASE_5_IMPLEMENTATION_REPORT
+`docs/features/`: FEATURE_COMPLETION_MATRIX, SUBSCRIPTION_WORKFLOWS, MEMBER_AND_MEMBERSHIP_WORKFLOWS, GYM_OPERATIONS_WORKFLOWS, PAYMENT_WORKFLOWS, NOTIFICATION_WORKFLOWS, BUSINESS_DECISIONS_REQUIRED, IMPLEMENTATION_REPORT
 
 ## Git status
 Clean except `docs/features/` + previously-untracked `docs/deployment/` Phase-3 docs.

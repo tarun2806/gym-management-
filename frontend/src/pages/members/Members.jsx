@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { UserPlus, Download  , Edit, Trash2, Eye, Phone, X, Mail, Shield, ShieldCheck, Filter, MailPlus, Copy, Check, Ban } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { memberService, memberInviteService } from "../../lib/services";
+import { memberService, memberInviteService, trainerService } from "../../lib/services";
 import { api } from "../../lib/api";
 import { Button, SearchInput, Card } from "../../components/ui";
 const Members = () => {
@@ -10,6 +10,7 @@ const Members = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
   const [members, setMembers] = useState([]);
+  const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -23,7 +24,7 @@ const Members = () => {
     phone: "",
     membership_type: "Basic",
     status: "Active",
-    trainer: ""
+    trainer_id: ""
   });
   const [submitLoading, setSubmitLoading] = useState(false);
   const [invitations, setInvitations] = useState([]);
@@ -34,8 +35,19 @@ const Members = () => {
   const [notice, setNotice] = useState(null);
   const [inviteError, setInviteError] = useState(null);
   useEffect(() => {
-    if (!orgLoading) { fetchMembers(); fetchInvitations(); }
+    if (!orgLoading) { fetchMembers(); fetchInvitations(); fetchTrainers(); }
   }, [orgLoading, orgId]);
+  const fetchTrainers = async () => {
+    try {
+      setTrainers(await trainerService.list({ orgId }));
+    } catch (error) {
+      console.error("Error fetching trainers:", error);
+    }
+  };
+  const trainerName = (id) => {
+    if (!id) return "Unassigned";
+    return trainers.find((t) => t.id === id)?.name || "Assigned";
+  };
   const fetchInvitations = async () => {
     try {
       setInvitationsLoading(true);
@@ -102,7 +114,7 @@ const Members = () => {
         phone: newMember.phone,
         membership_type: newMember.membership_type,
         status: newMember.status,
-        trainer: newMember.trainer,
+        trainer_id: newMember.trainer_id || null,
         send_invite: Boolean(newMember.email && newMember.email.trim())
       });
       setShowAddModal(false);
@@ -112,7 +124,7 @@ const Members = () => {
         phone: "",
         membership_type: "Basic",
         status: "Active",
-        trainer: ""
+        trainer_id: ""
       });
       fetchMembers();
     } catch (error) {
@@ -134,7 +146,7 @@ const Members = () => {
         phone: selectedMember.phone,
         membership_type: selectedMember.membership_type,
         status: selectedMember.status,
-        trainer: selectedMember.trainer
+        trainer_id: selectedMember.trainer_id || null
       });
       setShowEditModal(false);
       fetchMembers();
@@ -434,6 +446,17 @@ const Members = () => {
                       <option value="VIP">VIP</option>
                     </select>
                   </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 ml-1">Trainer</label>
+                    <select
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    value={newMember.trainer_id || ""}
+    onChange={(e) => setNewMember({ ...newMember, trainer_id: e.target.value })}
+  >
+                      <option value="">Unassigned</option>
+                      {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="pt-4 flex gap-3 border-t border-slate-50">
@@ -515,6 +538,17 @@ const Members = () => {
                       <option value="Pending">Pending</option>
                     </select>
                   </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 ml-1">Trainer</label>
+                    <select
+    className="w-full p-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-50 outline-none text-sm transition-all appearance-none"
+    value={selectedMember.trainer_id || ""}
+    onChange={(e) => setSelectedMember({ ...selectedMember, trainer_id: e.target.value })}
+  >
+                      <option value="">Unassigned</option>
+                      {trainers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="pt-4 flex gap-3 border-t border-slate-50">
@@ -581,7 +615,7 @@ const Members = () => {
                     </div>
                     <div>
                       <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Trainer</p>
-                      <p className="text-xs font-bold text-slate-900">{selectedMember.trainer || "Unassigned"}</p>
+                      <p className="text-xs font-bold text-slate-900">{trainerName(selectedMember.trainer_id)}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
