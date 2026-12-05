@@ -13,13 +13,22 @@ dist-ssr
 *.local
 coverage
 
-# Environment variables
+# Environment variables and local secrets
 .env
-.env.local
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 server/.env
 
-# Firebase service account
-server/*.json
+# Firebase service-account credentials (never commit)
+service-account.json
+firebase-service-account.json
+**/service-account*.json
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+backend/firebase-service-account.json
 
 # Editor directories and files
 .vscode/*
@@ -39,20 +48,21 @@ frontend/.vite/
 # Maven build output
 backend/target/
 
-# Firebase service account (secret)
-backend/firebase-service-account.json
-*.service-account.json
-
 # Playwright artifacts
 frontend/test-results/
 
-# Local database dumps
+# Local database dumps and backups
 backups/
+*.sql
 *.sql.gz
+*.dump
 
-# Private keys / credentials
+# Private keys, certificates, and credential stores
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
 *-key.json
-.env.*
-!.env.example
