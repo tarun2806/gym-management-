@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const inviteParams = () => new URLSearchParams(window.location.hash.split("?")[1] || "");
 import { ShieldCheck, CalendarCheck2, Users2, Wallet  , Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { api } from "../../lib/api";
+import { memberInviteService } from "../../lib/services";
 import emblem from "../../assets/gympro-emblem.png";
 import { Button, Card } from "../../components/ui";
 const HIGHLIGHTS = [
@@ -45,7 +46,7 @@ const Login = () => {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const { login, signUp, signInWithGoogle, resetPassword, isAuthenticated, refreshVerification, resendVerification } = useAuth();
+  const { login, signUp, signInWithGoogle, resetPassword, isAuthenticated, refreshVerification, resendVerification, logout, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || "/";
@@ -209,6 +210,8 @@ const Login = () => {
                   error={memberError} setError={setMemberError}
                   done={memberDone} setDone={setMemberDone}
                   authenticated={isAuthenticated}
+                  userEmail={user?.email}
+                  onSignOut={logout}
                   onExit={() => switchMode("login")}
               />}
 
@@ -529,7 +532,20 @@ const OwnerRegister = ({ step, setStep, form, setForm, error, setError, done, se
   </form>;
 };
 
-const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, setDone, authenticated, onExit }) => {
+const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, setDone, authenticated, userEmail, onSignOut, onExit }) => {
+  const [preview, setPreview] = useState(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  useEffect(() => {
+    if (!authenticated || !token?.trim()) { setPreview(null); setPreviewFailed(false); return; }
+    let cancelled = false;
+    setPreviewFailed(false);
+    memberInviteService.preview(token.trim())
+      .then((p) => { if (!cancelled) setPreview(p); })
+      .catch(() => { if (!cancelled) setPreviewFailed(true); });
+    return () => { cancelled = true; };
+  }, [authenticated, token]);
+
   const redeem = async (e) => {
     e.preventDefault();
     setBusy(true); setError("");
@@ -546,24 +562,45 @@ const MemberRedeem = ({ token, setToken, busy, setBusy, error, setError, done, s
       Joined — taking you to your member portal…
     </div>;
   }
+
+  const intendedEmail = preview?.invite_email?.trim() || "";
+  const signedInEmail = (userEmail || "").trim();
+  const emailMismatch = Boolean(intendedEmail && signedInEmail
+    && intendedEmail.toLowerCase() !== signedInEmail.toLowerCase());
+  const inviteInactive = preview && preview.status !== "pending";
+
   return <form onSubmit={redeem} className="space-y-4">
     {!authenticated && <p className="rounded-lg bg-amber-500/10 p-3 text-[12px] text-amber-300 ring-1 ring-amber-500/30">
       Sign in or create an account first, then return here with your invitation token.
     </p>}
+    {authenticated && preview && !inviteInactive && <div className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10 text-[12px] space-y-1">
+      <p className="text-slate-300">Joining <span className="font-semibold text-white">{preview.organization_name || "your gym"}</span>{preview.member_name ? <> as <span className="font-semibold text-white">{preview.member_name}</span></> : null}</p>
+      {intendedEmail && <p className="text-slate-400">Invitation issued for <span className="font-mono text-slate-200">{intendedEmail}</span></p>}
+      <p className="text-slate-400">Signed in as <span className="font-mono text-slate-200">{signedInEmail || "unknown"}</span></p>
+    </div>}
+    {authenticated && inviteInactive && <p className="rounded-lg bg-rose-500/10 p-3 text-[12px] text-rose-300 ring-1 ring-rose-500/30">
+      This invitation is {preview.status} and can no longer be used. Ask your gym for a new one.
+    </p>}
+    {emailMismatch && <div className="rounded-lg bg-amber-500/10 p-3 text-[12px] text-amber-300 ring-1 ring-amber-500/30 space-y-2">
+      <p>This invitation was issued for <span className="font-semibold">{intendedEmail}</span>, but you are signed in as <span className="font-semibold">{signedInEmail}</span>.</p>
+      <button type="button" onClick={onSignOut} className="font-semibold text-amber-200 underline">Sign out and use the correct account</button>
+    </div>}
     <div className="space-y-1.5">
       <label className="label-caps">Gym invitation token</label>
       <input value={token} onChange={(e) => setToken(e.target.value)} required
         placeholder="gympro_mem_…" disabled={!authenticated}
         className="w-full rounded-lg border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white disabled:opacity-50" />
     </div>
+    {previewFailed && authenticated && <p className="text-[12px] text-slate-400">Could not load invitation details — check the token before joining.</p>}
     {error && <p className="text-[12px] font-medium text-rose-400">{error}</p>}
-    <Button type="submit" disabled={busy || !authenticated || !token.trim()} className="w-full">
+    <Button type="submit" disabled={busy || !authenticated || !token.trim() || emailMismatch || Boolean(inviteInactive)} className="w-full">
       {busy ? "Joining…" : "Join gym"}
     </Button>
     <button type="button" onClick={onExit} className="w-full text-center text-[12px] text-slate-400 hover:text-slate-200">Back to sign in</button>
   </form>;
 };
 
+export { MemberRedeem };
 var Login_default = Login;
 export {
   Login_default as default

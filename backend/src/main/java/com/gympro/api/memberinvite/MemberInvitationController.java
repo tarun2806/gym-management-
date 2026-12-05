@@ -32,6 +32,8 @@ public class MemberInvitationController {
     private final OrgContextService orgContext;
     private final EmailService emailService;
     private final InviteTokenCipher tokenCipher;
+    private final UserRepository userRepo;
+    private final OrganizationRepository orgRepo;
 
     /** Roles that may be granted through an org invitation — never elevated. */
     private static final List<String> INVITABLE_ROLES = List.of("member", "staff", "trainer", "branch_manager");
@@ -43,7 +45,9 @@ public class MemberInvitationController {
                                       TrainerRepository trainerRepo,
                                       OrgContextService orgContext,
                                       EmailService emailService,
-                                      InviteTokenCipher tokenCipher) {
+                                      InviteTokenCipher tokenCipher,
+                                      UserRepository userRepo,
+                                      OrganizationRepository orgRepo) {
         this.inviteRepo = inviteRepo;
         this.memberRepo = memberRepo;
         this.membershipRepo = membershipRepo;
@@ -52,6 +56,8 @@ public class MemberInvitationController {
         this.orgContext = orgContext;
         this.emailService = emailService;
         this.tokenCipher = tokenCipher;
+        this.userRepo = userRepo;
+        this.orgRepo = orgRepo;
     }
 
     private void audit(String orgId, String action, String detail) {
@@ -310,6 +316,7 @@ public class MemberInvitationController {
         if (inv.getRevokedAt() != null) throw new ResponseStatusException(HttpStatus.GONE, "invitation revoked");
         if (inv.getRedeemedAt() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "invitation already redeemed");
         if (!inv.getExpiresAt().isAfter(now)) throw new ResponseStatusException(HttpStatus.GONE, "invitation expired");
+        enforceInviteEmailBinding(p, inv);
 
         int n = inviteRepo.redeem(inv.getId(), p.uid(), now);
         if (n == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "invitation already redeemed");
@@ -378,6 +385,62 @@ public class MemberInvitationController {
                 "member=" + m.getId() + " uid=" + p.uid());
         return Map.of("member_id", m.getId(), "organization_id", inv.getOrganizationId(),
                 "branch_id", inv.getBranchId() != null ? inv.getBranchId() : "", "role", "member");
+    }
+
+    /**
+     * Identity binding: when an invitation carries an intended email, only an
+     * authenticated account whose <em>verified</em> email matches (case-
+     * insensitive) may redeem it. The email is read from the MySQL users row —
+     * synced from the verified Firebase token — never from client input.
+     * Invitations with a null invite_email keep the legacy bearer-token
+     * fallback (temporary compatibility for pre-binding records).
+     */
+    private void enforceInviteEmailBinding(AppUserPrincipal p, MemberInvitation inv) {
+        String intended = inv.getInviteEmail();
+        if (intended == null || intended.isBlank()) return;
+        String actual = userRepo.findById(p.uid())
+                .filter(com.gympro.api.model.User::isEmailVerified)
+                .map(com.gympro.api.model.User::getEmail)
+                .orElse(null);
+        if (actual == null || !actual.trim().equalsIgnoreCase(intended.trim())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "This invitation was issued for a different email address.");
+        }
+    }
+
+    /**
+     * Authenticated invitee preview: returns only display-safe fields so the
+     * join page can show who/where the invitation is for before redeeming.
+     * Never exposes tokens, hashes, internal ids, or org internals.
+     */
+    @PostMapping("/member-invitations/preview")
+    public Map<String, Object> preview(@RequestBody Map<String, Object> body) {
+        orgContext.principal(); // authenticated users only — no anonymous oracle
+        String raw = body.get("token") != null ? String.valueOf(body.get("token")) : "";
+        if (raw.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "token required");
+        }
+        MemberInvitation inv = inviteRepo.findByTokenHash(PlatformAdminController.sha256(raw.trim()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "invalid invitation"));
+        Instant now = Instant.now();
+        String status;
+        if (inv.getRedeemedAt() != null) status = "redeemed";
+        else if (inv.getRevokedAt() != null) status = "revoked";
+        else if (!inv.getExpiresAt().isAfter(now)) status = "expired";
+        else status = "pending";
+
+        String orgName = orgRepo.findById(inv.getOrganizationId())
+                .map(com.gympro.api.model.Organization::getName).orElse("");
+        String memberName = inv.getMemberId() != null
+                ? memberRepo.findById(inv.getMemberId()).map(Member::getName).orElse("") : "";
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("organization_name", orgName);
+        out.put("member_name", memberName);
+        out.put("invite_email", inv.getInviteEmail() != null ? inv.getInviteEmail() : "");
+        out.put("invite_role", inv.getInviteRole());
+        out.put("status", status);
+        out.put("expires_at", inv.getExpiresAt().toString());
+        return out;
     }
 
     /** Member self-service: the caller's own linked member record (any org). */

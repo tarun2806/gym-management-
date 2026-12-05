@@ -45,6 +45,8 @@ class MemberInvitationTest {
 
     private com.gympro.api.mail.EmailService emailService;
     private com.gympro.api.memberinvite.InviteTokenCipher cipher;
+    private com.gympro.api.repository.UserRepository userRepo;
+    private com.gympro.api.repository.OrganizationRepository orgRepo;
 
     @BeforeEach
     void setUp() {
@@ -55,9 +57,17 @@ class MemberInvitationTest {
         emailService = mock(com.gympro.api.mail.EmailService.class);
         cipher = new com.gympro.api.memberinvite.InviteTokenCipher(
                 "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
+        userRepo = mock(com.gympro.api.repository.UserRepository.class);
+        orgRepo = mock(com.gympro.api.repository.OrganizationRepository.class);
         controller = new MemberInvitationController(inviteRepo, memberRepo, memberShipRepo,
                 logRepo, mock(TrainerRepository.class), new OrgContextService(memberShipRepo, mock(BranchRepository.class), mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)),
-                emailService, cipher);
+                emailService, cipher, userRepo, orgRepo);
+    }
+
+    private void stubVerifiedUser(String uid, String email) {
+        var u = new com.gympro.api.model.User();
+        u.setId(uid); u.setEmail(email); u.setEmailVerified(true);
+        when(userRepo.findById(uid)).thenReturn(Optional.of(u));
     }
 
     @AfterEach
@@ -213,6 +223,7 @@ class MemberInvitationTest {
 
     @Test void staffInviteRedeemCreatesMembershipOnly() {
         login("uid-trainer", null, "member");
+        stubVerifiedUser("uid-trainer", "t@x.com");
         var inv = accountInvite("trainer");
         when(inviteRepo.findByTokenHash(HASH)).thenReturn(Optional.of(inv));
         when(inviteRepo.redeem(eq("inv-staff"), eq("uid-trainer"), any())).thenReturn(1);
@@ -229,6 +240,7 @@ class MemberInvitationTest {
     @Test void staffInviteDoesNotDowngradeExistingRole() {
         // Invited as staff but already a trainer → trainer preserved.
         login("uid-x", null, "member");
+        stubVerifiedUser("uid-x", "t@x.com");
         var inv = accountInvite("staff");
         when(inviteRepo.findByTokenHash(HASH)).thenReturn(Optional.of(inv));
         when(inviteRepo.redeem(eq("inv-staff"), eq("uid-x"), any())).thenReturn(1);
@@ -394,5 +406,113 @@ class MemberInvitationTest {
         assertNotNull(inv.getInviteTokenEnc());
         assertFalse(inv.getInviteTokenEnc().equals(HASH));
         assertTrue(cipher.decrypt(inv.getInviteTokenEnc()).startsWith("gympro_mem_"));
+    }
+
+    // ── Round 22: invite email binding + preview ─────────────────────────
+
+    private MemberInvitation emailBoundInvite(String email) {
+        var i = invite(false, false, false);
+        i.setInviteEmail(email);
+        return i;
+    }
+
+    private void stubRedeemPath(MemberInvitation inv) {
+        stubInvite(inv);
+        when(inviteRepo.redeem(eq(inv.getId()), any(), any())).thenReturn(1);
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        when(memberRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(memberShipRepo.findById(any())).thenReturn(Optional.empty());
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test void redeemSucceedsWithMatchingVerifiedEmail() {
+        login("uid-m", null, "member");
+        stubVerifiedUser("uid-m", "member@x.com");
+        stubRedeemPath(emailBoundInvite("member@x.com"));
+        var r = controller.redeem(Map.of("token", RAW));
+        assertEquals("member", r.get("role"));
+    }
+
+    @Test void redeemSucceedsWithCaseInsensitiveEmailMatch() {
+        login("uid-m", null, "member");
+        stubVerifiedUser("uid-m", "Member@X.COM");
+        stubRedeemPath(emailBoundInvite("member@x.com"));
+        assertDoesNotThrow(() -> controller.redeem(Map.of("token", RAW)));
+    }
+
+    @Test void redeemRejectsDifferentVerifiedEmail() {
+        login("uid-owner", null, "member");
+        stubVerifiedUser("uid-owner", "owner@x.com");
+        stubRedeemPath(emailBoundInvite("member@x.com"));
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", RAW)));
+        assertEquals(403, ex.getStatusCode().value());
+        assertEquals("This invitation was issued for a different email address.", ex.getReason());
+        verify(inviteRepo, never()).redeem(any(), any(), any());
+        verify(memberRepo, never()).save(any());
+    }
+
+    @Test void redeemRejectsUnverifiedOrMissingEmailWhenBindingRequired() {
+        login("uid-m", null, "member");
+        // user row exists but email_verified=false
+        var u = new com.gympro.api.model.User();
+        u.setId("uid-m"); u.setEmail("member@x.com"); u.setEmailVerified(false);
+        when(userRepo.findById("uid-m")).thenReturn(Optional.of(u));
+        stubRedeemPath(emailBoundInvite("member@x.com"));
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", RAW))).getStatusCode().value());
+
+        // no user row at all
+        when(userRepo.findById("uid-m")).thenReturn(Optional.empty());
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", RAW))).getStatusCode().value());
+        verify(inviteRepo, never()).redeem(any(), any(), any());
+    }
+
+    @Test void redeemNullInviteEmailKeepsBearerFallback() {
+        login("uid-any", null, "member");
+        stubRedeemPath(invite(false, false, false)); // inviteEmail == null
+        var r = controller.redeem(Map.of("token", RAW));
+        assertEquals("member", r.get("role"));
+    }
+
+    @Test void previewReturnsDisplayFieldsOnly() {
+        login("uid-m", null, "member");
+        var inv = emailBoundInvite("member@x.com");
+        inv.setOrganizationId("org1");
+        var org = new com.gympro.api.model.Organization();
+        org.setId("org1"); org.setName("Power Fitness");
+        when(orgRepo.findById("org1")).thenReturn(Optional.of(org));
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(member(null)));
+        stubInvite(inv);
+        var r = controller.preview(Map.of("token", RAW));
+        assertEquals("Power Fitness", r.get("organization_name"));
+        assertEquals("Member One", r.get("member_name"));
+        assertEquals("member@x.com", r.get("invite_email"));
+        assertEquals("pending", r.get("status"));
+        assertFalse(r.containsKey("token"));
+        assertFalse(r.containsKey("token_hash"));
+        assertFalse(r.containsKey("invite_token_enc"));
+        assertFalse(r.containsKey("id"));
+        assertFalse(r.containsKey("organization_id"));
+    }
+
+    @Test void previewReportsTerminalStates() {
+        login("uid-m", null, "member");
+        var redeemed = emailBoundInvite("m@x.com"); redeemed.setRedeemedAt(Instant.now());
+        stubInvite(redeemed);
+        assertEquals("redeemed", controller.preview(Map.of("token", RAW)).get("status"));
+
+        var revoked = emailBoundInvite("m@x.com"); revoked.setRevokedAt(Instant.now());
+        stubInvite(revoked);
+        assertEquals("revoked", controller.preview(Map.of("token", RAW)).get("status"));
+
+        var expired = emailBoundInvite("m@x.com"); expired.setExpiresAt(Instant.now().minus(1, ChronoUnit.DAYS));
+        stubInvite(expired);
+        assertEquals("expired", controller.preview(Map.of("token", RAW)).get("status"));
+
+        when(inviteRepo.findByTokenHash(anyString())).thenReturn(Optional.empty());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> controller.preview(Map.of("token", "bad"))).getStatusCode().value());
     }
 }
