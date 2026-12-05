@@ -1,4 +1,5 @@
-import { NavLink, Outlet, Link, Navigate } from "react-router-dom";
+import { NavLink, Outlet, Link, Navigate, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 
 const NAV = [
@@ -9,7 +10,8 @@ const NAV = [
 ];
 
 export default function PlatformLayout() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, logout } = useAuth();
+  const navigate = useNavigate();
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -45,6 +47,13 @@ export default function PlatformLayout() {
             <Link to="/" className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100">
               Back to app
             </Link>
+            <button
+              onClick={async () => { await logout(); navigate("/login"); }}
+              className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100"
+            >
+              <LogOut className="h-4 w-4" />
+              Log out
+            </button>
           </div>
         </nav>
       </aside>
