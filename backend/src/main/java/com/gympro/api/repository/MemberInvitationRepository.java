@@ -24,6 +24,9 @@ public interface MemberInvitationRepository extends JpaRepository<MemberInvitati
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<MemberInvitation> findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
             String organizationId, String inviteEmail, String inviteRole, java.time.Instant now);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<MemberInvitation> findFirstByOrganizationIdAndTrainerIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+            String organizationId, String trainerId, java.time.Instant now);
 
     @Modifying
     @Query("UPDATE MemberInvitation i SET i.redeemedBy = :uid, i.redeemedAt = :now " +

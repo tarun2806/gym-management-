@@ -96,6 +96,7 @@ public class MemberInvitationController {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", i.getId());
         row.put("member_id", i.getMemberId() != null ? i.getMemberId() : "");
+        row.put("trainer_id", i.getTrainerId() != null ? i.getTrainerId() : "");
         row.put("invite_role", i.getInviteRole() != null ? i.getInviteRole() : "member");
         row.put("invite_email", i.getInviteEmail() != null ? i.getInviteEmail() : "");
         row.put("branch_id", i.getBranchId() != null ? i.getBranchId() : "");
@@ -114,6 +115,7 @@ public class MemberInvitationController {
      * identifier can never be merged, so each forms its own group.
      */
     private static String inviteGroupKey(MemberInvitation i) {
+        if (i.getTrainerId() != null && !i.getTrainerId().isBlank()) return "t:" + i.getTrainerId();
         if (i.getMemberId() != null && !i.getMemberId().isBlank()) return "m:" + i.getMemberId();
         if (i.getInviteEmail() != null && !i.getInviteEmail().isBlank()) {
             return "a:" + i.getInviteEmail().trim().toLowerCase(Locale.ROOT)
@@ -170,7 +172,12 @@ public class MemberInvitationController {
         OrganizationMembership caller = orgContext.requireRole(orgId,
                 "org_owner", "org_admin", "branch_manager", "staff");
         String memberId = body.get("member_id") != null ? String.valueOf(body.get("member_id")) : null;
+        String trainerId = body.get("trainer_id") != null ? String.valueOf(body.get("trainer_id")) : null;
         String role = body.get("role") != null ? String.valueOf(body.get("role")) : "member";
+        if (trainerId != null && !trainerId.isBlank() && !"trainer".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "trainer_id requires role=trainer");
+        }
         if (!INVITABLE_ROLES.contains(role)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "role must be one of " + INVITABLE_ROLES);
@@ -182,10 +189,20 @@ public class MemberInvitationController {
         }
 
         Member m = null;
+        Trainer trainer = null;
         String branchId;
         String inviteEmail = body.get("email") != null && !String.valueOf(body.get("email")).isBlank()
                 ? String.valueOf(body.get("email")).trim() : null;
-        if ("member".equals(role)) {
+        if (trainerId != null && !trainerId.isBlank()) {
+            // Trainer invite: binds the account invite to a specific trainer
+            // record in this org (and branch, when the caller is branch-scoped).
+            trainer = trainerRepo.findById(trainerId.trim())
+                    .filter(t -> t.getOrganizationId().equals(orgId))
+                    .filter(t -> orgContext.canSeeBranch(caller, t.getBranchId()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "trainer not found"));
+            branchId = trainer.getBranchId();
+            if (inviteEmail == null && trainer.getEmail() != null) inviteEmail = trainer.getEmail();
+        } else if ("member".equals(role)) {
             if (memberId == null || memberId.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "member_id required for member invites");
             }
@@ -208,13 +225,19 @@ public class MemberInvitationController {
         // never mint a second active token. Resend remains the explicit
         // rotation path.
         Instant now = Instant.now();
-        Optional<MemberInvitation> pending = "member".equals(role)
-                ? inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
-                        orgId, m.getId(), now)
-                : (inviteEmail != null && !inviteEmail.isBlank()
-                        ? inviteRepo.findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
-                                orgId, inviteEmail, role, now)
-                        : Optional.empty());
+        Optional<MemberInvitation> pending;
+        if (trainer != null) {
+            pending = inviteRepo.findFirstByOrganizationIdAndTrainerIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                    orgId, trainer.getId(), now);
+        } else {
+            pending = "member".equals(role)
+                    ? inviteRepo.findFirstByOrganizationIdAndMemberIdAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                            orgId, m.getId(), now)
+                    : (inviteEmail != null && !inviteEmail.isBlank()
+                            ? inviteRepo.findFirstByOrganizationIdAndInviteEmailAndInviteRoleAndRedeemedAtIsNullAndRevokedAtIsNullAndExpiresAtAfterOrderByCreatedAtDesc(
+                                    orgId, inviteEmail, role, now)
+                            : Optional.empty());
+        }
         if (pending.isPresent()) {
             return reusedInviteResponse(pending.get());
         }
@@ -229,6 +252,7 @@ public class MemberInvitationController {
         inv.setOrganizationId(orgId);
         inv.setBranchId(branchId);
         inv.setMemberId(m != null ? m.getId() : null);
+        inv.setTrainerId(trainer != null ? trainer.getId() : null);
         inv.setInviteRole(role);
         inv.setInviteEmail(inviteEmail);
         inv.setInvitedBy(orgContext.principal().uid());

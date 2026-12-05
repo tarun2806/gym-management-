@@ -31,3 +31,11 @@ export function filterInvitations(invitations = [], filter = "pending") {
   if (filter === "all") return invitations;
   return invitations.filter((inv) => inviteStatus(inv).toLowerCase() === filter);
 }
+
+/** Tailwind classes for invitation status badges (Pending/Redeemed/Expired/Revoked). */
+export const INVITE_STATUS_STYLES = {
+  Pending: "bg-amber-50 text-amber-700 border-amber-200",
+  Redeemed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Expired: "bg-slate-100 text-slate-600 border-slate-200",
+  Revoked: "bg-rose-50 text-rose-700 border-rose-200"
+};

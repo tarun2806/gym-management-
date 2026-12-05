@@ -1,9 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Plus, Shield
- , Search, Mail, Star, Trash2, X, User, Award, Briefcase, Zap, MapPin, Smartphone, Eye, Edit, Target } from "lucide-react";
+ , Search, Mail, Star, Trash2, X, User, Award, Briefcase, Zap, MapPin, Smartphone, Eye, Edit, Target, Link2 } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { trainerService } from "../../lib/services";
+import { trainerService, memberInviteService } from "../../lib/services";
+import { inviteStatus } from "../../lib/inviteStatus";
 import { Button, Card } from "../../components/ui";
+import TrainerInvitationModal from "../../components/trainers/TrainerInvitationModal";
+import { INVITE_STATUS_STYLES } from "../../lib/inviteStatus";
 const Trainers = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
   const orgId = currentOrganization?.id ?? null;
@@ -28,9 +31,21 @@ const Trainers = () => {
     hourly_rate: 50
   });
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [invitations, setInvitations] = useState([]);
+  const [inviteTrainer, setInviteTrainer] = useState(null);
+  const fetchInvitations = useCallback(async () => {
+    if (!orgId) { setInvitations([]); return; }
+    try {
+      const rows = await memberInviteService.list({ orgId }, { group: "current" });
+      setInvitations(Array.isArray(rows) ? rows : []);
+    } catch {
+      setInvitations([]);
+    }
+  }, [orgId]);
   useEffect(() => {
     if (!orgLoading) fetchTrainers();
   }, [orgLoading, orgId]);
+  useEffect(() => { fetchInvitations(); }, [fetchInvitations]);
   const fetchTrainers = async () => {
     try {
       setLoading(true);
@@ -42,6 +57,19 @@ const Trainers = () => {
     } finally {
       setLoading(false);
     }
+  };
+  // Resolve the current trainer-role invitation for a card: prefer the
+  // trainer_id binding; fall back to a legacy email+role match only when the
+  // invite carries no trainer_id, so one card can never show another's invite.
+  const inviteForTrainer = (trainer) => {
+    const direct = invitations.find((i) => i.trainer_id && i.trainer_id === trainer.id);
+    if (direct) return direct;
+    const email = (trainer.email || "").trim().toLowerCase();
+    if (!email) return null;
+    return invitations.find((i) =>
+      i.invite_role === "trainer" && !i.trainer_id &&
+      (i.invite_email || "").trim().toLowerCase() === email
+    ) || null;
   };
   const handleAddTrainer = async (e) => {
     e.preventDefault();
@@ -173,7 +201,10 @@ const Trainers = () => {
           <h3 className="text-xl font-black text-slate-900">No Trainers Found</h3>
           <p className="text-slate-500 mt-1 text-sm">No trainers match your search.</p>
         </Card> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredTrainers.map((trainer) => <Card key={trainer.id} className="rounded-2xl border-0 shadow-xl shadow-slate-200/40 hover:shadow-indigo-100 transition-all duration-300 group overflow-hidden bg-white">
+          {filteredTrainers.map((trainer) => {
+            const trainerInvite = inviteForTrainer(trainer);
+            const trainerInviteStatus = trainerInvite ? inviteStatus(trainerInvite) : null;
+            return <Card key={trainer.id} className="rounded-2xl border-0 shadow-xl shadow-slate-200/40 hover:shadow-indigo-100 transition-all duration-300 group overflow-hidden bg-white">
               <div className="p-6">
                 <div className="flex justify-between items-start mb-6">
                   <div className="relative">
@@ -188,8 +219,11 @@ const Trainers = () => {
                     <button onClick={() => openViewModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-blue-600 rounded-lg transition-all">
                       <Eye className="h-4 w-4" />
                     </button>
-                    <button onClick={() => openEditModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-emerald-600 rounded-lg transition-all">
+                    <button onClick={() => openEditModal(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-emerald-600 rounded-lg transition-all" title="Edit">
                       <Edit className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => setInviteTrainer(trainer)} className="p-2 bg-slate-50 text-slate-400 hover:text-indigo-600 rounded-lg transition-all" title="Invitation link">
+                      <Link2 className="h-4 w-4" />
                     </button>
                     <button onClick={() => handleDeleteTrainer(trainer.id)} className="p-2 bg-slate-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all">
                       <Trash2 className="h-4 w-4" />
@@ -203,6 +237,15 @@ const Trainers = () => {
                     <Zap className="h-2.5 w-2.5 mr-1.5" />
                     {trainer.specialization}
                   </div>
+                  {trainerInviteStatus && (
+                    <button
+                      onClick={() => setInviteTrainer(trainer)}
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${INVITE_STATUS_STYLES[trainerInviteStatus] || "bg-slate-100 text-slate-600 border-slate-200"}`}
+                      title="View invitation"
+                    >
+                      Invite: {trainerInviteStatus}
+                    </button>
+                  )}
                   <p className="text-slate-500 text-xs font-medium leading-relaxed italic line-clamp-2">
                     "{trainer.bio || "No bio provided."}"
                   </p>
@@ -233,7 +276,8 @@ const Trainers = () => {
                   </div>
                 </div>
               </div>
-            </Card>)}
+            </Card>;
+          })}
         </div>}
 
       {
@@ -461,6 +505,17 @@ const Trainers = () => {
             </div>
           </Card>
         </div>}
+
+      {
+    /* Trainer Invitation Modal */
+  }
+      {inviteTrainer && <TrainerInvitationModal
+          trainer={inviteTrainer}
+          invite={inviteForTrainer(inviteTrainer)}
+          scope={{ orgId }}
+          onClose={() => setInviteTrainer(null)}
+          onChanged={fetchInvitations}
+        />}
     </div>;
 };
 var Trainers_default = Trainers;
