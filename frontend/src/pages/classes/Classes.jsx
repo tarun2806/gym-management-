@@ -3,12 +3,13 @@ import { Plus, Flame, Music, Smile, Zap
  , Calendar, Clock, MapPin, Search, Edit, Trash2, Eye, X } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { classService } from "../../lib/services";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const Classes = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
   const orgId = currentOrganization?.id ?? null;
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -35,8 +36,10 @@ const Classes = () => {
       const rows = await classService.list({ orgId });
       rows.sort((a, b) => (a.schedule_time || "").localeCompare(b.schedule_time || ""));
       setClasses(rows);
+      setLoadError(null);
     } catch (err) {
       console.error("Error fetching classes:", err);
+      setLoadError(err?.message || "Failed to load classes");
     } finally {
       setLoading(false);
     }
@@ -149,7 +152,7 @@ const Classes = () => {
       {loading ? <div className="h-[40vh] flex flex-col items-center justify-center gap-4">
           <Calendar className="h-10 w-10 text-slate-300 animate-pulse" />
           <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest text-slate-900">Loading Schedule...</p>
-        </div> : filteredClasses.length === 0 ? <Card className="rounded-3xl border-slate-100 p-20 text-center shadow-xl shadow-slate-200/40 bg-white">
+        </div> : loadError ? <LoadError description={loadError} onRetry={fetchClasses} /> : filteredClasses.length === 0 ? <Card className="rounded-3xl border-slate-100 p-20 text-center shadow-xl shadow-slate-200/40 bg-white">
           <Plus className="h-12 w-12 text-slate-100 mx-auto mb-6" />
           <h3 className="text-xl font-bold text-slate-900">No Classes Found</h3>
           <p className="text-slate-400 mt-2 font-medium text-sm">No sessions match your search criteria.</p>

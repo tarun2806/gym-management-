@@ -3,7 +3,7 @@ import { Plus, Dumbbell, Calendar, CheckCircle  , X } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const PersonalTraining = () => {
   const { notify } = useToast();
   const { hasPermission: can } = useOrganization();
@@ -11,6 +11,7 @@ const PersonalTraining = () => {
   const [packages, setPackages] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState("packages");
   const [showPackageModal, setShowPackageModal] = useState(false);
   const [showSessionModal, setShowSessionModal] = useState(false);
@@ -41,6 +42,7 @@ const PersonalTraining = () => {
       setPackages(rows.map((r) => ({ id: String(r.id), ...r })));
     } catch (err) {
       console.error("Error fetching PT packages:", err);
+      setLoadError(err?.message || "Failed to load packages");
     } finally {
       setLoading(false);
     }
@@ -54,14 +56,23 @@ const PersonalTraining = () => {
       setSessions(rows.map((r) => ({ id: String(r.id), ...r })));
     } catch (err) {
       console.error("Error fetching PT sessions:", err);
+      setLoadError(err?.message || "Failed to load sessions");
     } finally {
       setLoading(false);
     }
   }, [currentOrganization]);
+  const reload = useCallback(() => {
+    setLoadError(null);
+    setLoading(true);
+    fetchPackages();
+    fetchSessions();
+  }, [fetchPackages, fetchSessions]);
   useEffect(() => {
     if (currentOrganization) {
       fetchPackages();
       fetchSessions();
+    } else {
+      setLoading(false);
     }
   }, [currentOrganization, fetchPackages, fetchSessions]);
   const handleAddPackage = async (e) => {
@@ -139,6 +150,11 @@ const PersonalTraining = () => {
   if (!currentOrganization) {
     return <div className="h-[60vh] flex items-center justify-center">
         <p className="text-slate-500 font-bold">Please select an organization first</p>
+      </div>;
+  }
+  if (loadError) {
+    return <div className="p-6">
+        <LoadError description={loadError} onRetry={reload} />
       </div>;
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">

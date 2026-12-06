@@ -3,11 +3,12 @@ import { Users, LogIn, Activity, UserCheck, History
  , Search, Clock, CalendarIcon, CheckCircle, X } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { attendanceService, memberService } from "../../lib/services";
-import { Button, Card, PageHeader, StatCard } from "../../components/ui";
+import { Button, Card, LoadError, PageHeader, StatCard } from "../../components/ui";
 const Attendance = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
   const orgId = currentOrganization?.id ?? null;
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [records, setRecords] = useState([]);
   const [members, setMembers] = useState([]);
   const [memberNames, setMemberNames] = useState({});
@@ -42,9 +43,15 @@ const Attendance = () => {
       })));
     } catch (error) {
       console.error("Error fetching attendance:", error);
+      setLoadError(error?.message || "Failed to load attendance");
     } finally {
       setLoading(false);
     }
+  };
+  const reload = async () => {
+    setLoadError(null);
+    const names = await fetchMembers();
+    await fetchTodayAttendance(names);
   };
   const fetchMembers = async () => {
     try {
@@ -58,6 +65,7 @@ const Attendance = () => {
       return names;
     } catch (error) {
       console.error("Error fetching members:", error);
+      setLoadError(error?.message || "Failed to load members");
       return {};
     }
   };
@@ -156,6 +164,8 @@ const Attendance = () => {
                 {loading ? <div className="p-12 text-center">
                         <div className="animate-spin h-8 w-8 border-4 border-brand-600 border-t-transparent rounded-full mx-auto mb-3" />
                         <p className="text-slate-500 font-bold text-sm">Loading records...</p>
+                    </div> : loadError ? <div className="p-12">
+                        <LoadError description={loadError} onRetry={reload} />
                     </div> : filteredRecords.length === 0 ? <div className="p-12 text-center">
                         <div className="h-16 w-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                             <Clock className="h-8 w-8 text-slate-300" />

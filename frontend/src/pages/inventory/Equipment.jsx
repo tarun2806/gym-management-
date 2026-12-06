@@ -3,12 +3,13 @@ import { Plus, AlertTriangle, Zap, History, CheckCircle2, Clock
  , Search, MapPin, Edit, Trash2, Eye, Wrench, X, Activity, Settings } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { equipmentService } from "../../lib/services";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const Equipment = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
   const orgId = currentOrganization?.id ?? null;
   const [equipment, setEquipment] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -38,8 +39,10 @@ const Equipment = () => {
       const rows = await equipmentService.list({ orgId });
       rows.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
       setEquipment(rows);
+      setLoadError(null);
     } catch (err) {
       console.error("Error fetching equipment:", err);
+      setLoadError(err?.message || "Failed to load equipment");
     } finally {
       setLoading(false);
     }
@@ -171,7 +174,7 @@ const Equipment = () => {
       {loading ? <div className="h-[40vh] flex flex-col items-center justify-center gap-4">
           <Activity className="h-10 w-10 text-slate-300 animate-pulse" />
           <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest">Loading equipment...</p>
-        </div> : filteredEquipment.length === 0 ? <Card className="rounded-3xl border-slate-100 p-20 text-center shadow-xl shadow-slate-200/40 bg-white">
+        </div> : loadError ? <LoadError description={loadError} onRetry={fetchEquipment} /> : filteredEquipment.length === 0 ? <Card className="rounded-3xl border-slate-100 p-20 text-center shadow-xl shadow-slate-200/40 bg-white">
           <Wrench className="h-12 w-12 text-slate-100 mx-auto mb-6" />
           <h3 className="text-xl font-bold text-slate-900">No Equipment Found</h3>
           <p className="text-slate-400 mt-2 font-medium text-sm">No items match your current search or filter.</p>

@@ -8,7 +8,7 @@ import { api } from "../../lib/api";
 import { logAudit } from "../../lib/audit";
 import { memberService, trainerService } from "../../lib/services";
 import { WORKOUT_OBJECTIVES, WORKOUT_LEVELS, MUSCLE_GROUPS, computeCompletionStats } from "../../lib/workouts";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const WorkoutPlans = () => {
   const { notify } = useToast();
   const { user } = useAuth();
@@ -18,6 +18,7 @@ const WorkoutPlans = () => {
   const [members, setMembers] = useState([]);
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState(null);
@@ -71,8 +72,10 @@ const WorkoutPlans = () => {
         completions: parseJson(r.completions, [])
       }));
       setPlans(fetchedPlans);
+      setLoadError(null);
     } catch (err) {
       console.error("Error fetching plans:", err);
+      setLoadError(err?.message || "Failed to load workout plans");
     } finally {
       setLoading(false);
     }
@@ -248,7 +251,7 @@ const WorkoutPlans = () => {
             {loading ? <div className="p-12 text-center">
                     <div className="animate-spin h-8 w-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto mb-4" />
                     <p className="text-slate-500 font-bold text-sm">Loading plans...</p>
-                </div> : plans.length === 0 ? <Card className="rounded-2xl border-slate-100 p-12 text-center shadow-lg shadow-slate-100">
+                </div> : loadError ? <LoadError description={loadError} onRetry={fetchPlans} /> : plans.length === 0 ? <Card className="rounded-2xl border-slate-100 p-12 text-center shadow-lg shadow-slate-100">
                     <div className="h-16 w-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                         <Dumbbell className="h-8 w-8 text-slate-300" />
                     </div>

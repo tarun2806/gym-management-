@@ -3,13 +3,14 @@ import { Plus, Package, ArrowUpDown  , AlertTriangle, X } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const Inventory = () => {
   const { notify } = useToast();
   const { currentOrganization, currentBranch } = useOrganization();
   const [products, setProducts] = useState([]);
   const [movements, setMovements] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [activeTab, setActiveTab] = useState("products");
   const [showProductModal, setShowProductModal] = useState(false);
   const [showMovementModal, setShowMovementModal] = useState(false);
@@ -44,6 +45,7 @@ const Inventory = () => {
       setProducts(rows.map((r) => ({ id: String(r.id), ...r })));
     } catch (err) {
       console.error("Error fetching products:", err);
+      setLoadError(err?.message || "Failed to load products");
     } finally {
       setLoading(false);
     }
@@ -57,14 +59,23 @@ const Inventory = () => {
       setMovements(rows.map((r) => ({ id: String(r.id), ...r })));
     } catch (err) {
       console.error("Error fetching movements:", err);
+      setLoadError(err?.message || "Failed to load movements");
     } finally {
       setLoading(false);
     }
   }, [currentOrganization]);
+  const reload = useCallback(() => {
+    setLoadError(null);
+    setLoading(true);
+    fetchProducts();
+    fetchMovements();
+  }, [fetchProducts, fetchMovements]);
   useEffect(() => {
     if (currentOrganization) {
       fetchProducts();
       fetchMovements();
+    } else {
+      setLoading(false);
     }
   }, [currentOrganization, fetchProducts, fetchMovements]);
   const handleAddProduct = async (e) => {
@@ -147,6 +158,11 @@ const Inventory = () => {
   if (!currentOrganization) {
     return <div className="h-[60vh] flex items-center justify-center">
         <p className="text-slate-500 font-bold">Please select an organization first</p>
+      </div>;
+  }
+  if (loadError) {
+    return <div className="p-6">
+        <LoadError description={loadError} onRetry={reload} />
       </div>;
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">

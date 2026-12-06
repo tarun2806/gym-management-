@@ -3,12 +3,13 @@ import { Plus, CheckCircle  , FileText, X } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const Billing = () => {
   const { notify } = useToast();
   const { currentOrganization } = useOrganization();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [newInvoice, setNewInvoice] = useState({
     member_id: "",
@@ -35,8 +36,10 @@ const Billing = () => {
         }
         return { id: String(r.id), ...r, items };
       }));
+      setLoadError(null);
     } catch (err) {
       console.error("Error fetching invoices:", err);
+      setLoadError(err?.message || "Failed to load invoices");
     } finally {
       setLoading(false);
     }
@@ -44,6 +47,8 @@ const Billing = () => {
   useEffect(() => {
     if (currentOrganization) {
       fetchInvoices();
+    } else {
+      setLoading(false);
     }
   }, [currentOrganization, fetchInvoices]);
   const generateInvoiceNumber = () => {
@@ -134,6 +139,11 @@ const Billing = () => {
   if (loading) {
     return <div className="h-[60vh] flex items-center justify-center">
         <div className="animate-spin h-8 w-8 border-4 border-slate-900 border-t-transparent rounded-full" />
+      </div>;
+  }
+  if (loadError) {
+    return <div className="p-6">
+        <LoadError description={loadError} onRetry={fetchInvoices} />
       </div>;
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">

@@ -3,12 +3,13 @@ import { Plus, DollarSign, CheckCircle  , X, Briefcase } from "lucide-react";
 import { useToast } from "../../components/ui/Toast";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { api } from "../../lib/api";
-import { Button, Card } from "../../components/ui";
+import { Button, Card, LoadError } from "../../components/ui";
 const Payroll = () => {
   const { notify } = useToast();
   const { currentOrganization } = useOrganization();
   const [payrollEntries, setPayrollEntries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newPayroll, setNewPayroll] = useState({
     employee_id: "",
@@ -30,8 +31,10 @@ const Payroll = () => {
         scope: { orgId: currentOrganization.id }
       });
       setPayrollEntries(rows.map((r) => ({ id: String(r.id), ...r })));
+      setLoadError(null);
     } catch (err) {
       console.error("Error fetching payroll:", err);
+      setLoadError(err?.message || "Failed to load payroll");
     } finally {
       setLoading(false);
     }
@@ -39,6 +42,8 @@ const Payroll = () => {
   useEffect(() => {
     if (currentOrganization) {
       fetchPayroll();
+    } else {
+      setLoading(false);
     }
   }, [currentOrganization, fetchPayroll]);
   const handleAddPayroll = async (e) => {
@@ -111,6 +116,11 @@ const Payroll = () => {
   if (!currentOrganization) {
     return <div className="h-[60vh] flex items-center justify-center">
         <p className="text-slate-500 font-bold">Please select an organization first</p>
+      </div>;
+  }
+  if (loadError) {
+    return <div className="p-6">
+        <LoadError description={loadError} onRetry={fetchPayroll} />
       </div>;
   }
   return <div className="space-y-6 pb-12 animate-in fade-in duration-500">
