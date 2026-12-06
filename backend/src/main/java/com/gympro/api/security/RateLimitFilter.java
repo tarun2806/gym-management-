@@ -51,7 +51,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/api/owner/validate-key", "/api/owner/register",
             "/api/member-invitations/redeem", "/api/member-invitations/preview",
             "/api/payments/gateway/verify",
-            "/api/onboarding-requests"
+            "/api/onboarding-requests",
+            "/api/diet-plans/ai-generate"
     };
 
     private static final String ONBOARDING_PATH = "/api/onboarding-requests";

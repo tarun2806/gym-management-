@@ -242,6 +242,50 @@ const DietPlans = () => {
       }
     }, 1500);
   };
+  const generateAiPlan = async () => {
+    if (!formData.age || !formData.height || !formData.weight) {
+      setError("Please complete all profile details.");
+      return;
+    }
+    setIsGenerating(true);
+    setError(null);
+    try {
+      const res = await api("/api/diet-plans/ai-generate", {
+        method: "POST",
+        body: {
+          age: formData.age,
+          gender: formData.gender,
+          height: formData.height,
+          weight: formData.weight,
+          activity_level: formData.activityLevel,
+          goal: formData.goal,
+          diet_preference: formData.dietPreference,
+          member_id: formData.member_id || undefined
+        }
+      });
+      const meals = {};
+      for (const slot of ["breakfast", "lunch", "snacks", "dinner"]) {
+        meals[slot] = (res.meals?.[slot] || []).map((meal) => ({
+          ...meal,
+          id: Math.random().toString(36).slice(2),
+          image: getPlaceholderImage(slot, formData.dietPreference)
+        }));
+      }
+      setGeneratedPlan({
+        ...res,
+        id: Date.now().toString(),
+        date: (/* @__PURE__ */ new Date()).toLocaleDateString("en-IN"),
+        goals: formData.goal,
+        dietPreference: formData.dietPreference,
+        member_id: formData.member_id || undefined,
+        meals
+      });
+    } catch (err) {
+      setError(err?.message || "AI generation failed — try the local engine instead.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
   const getPlaceholderImage = (type, preference) => {
     const images = {
       breakfast_veg: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&q=80&w=600",
@@ -470,6 +514,20 @@ const DietPlans = () => {
                                         </> : <>
                                             <Zap className="h-4 w-4 text-indigo-400" />
                                             Generate Plan
+                                        </>}
+                                </button>
+                                <button
+    type="button"
+    onClick={generateAiPlan}
+    disabled={isGenerating}
+    className="w-full h-12 bg-indigo-600 text-white rounded-2xl font-bold uppercase tracking-widest text-[10px] flex items-center justify-center gap-3 shadow-lg shadow-indigo-200 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
+  >
+                                    {isGenerating ? <>
+                                            <div className="h-4 w-4 border-2 border-white border-t-transparent animate-spin rounded-full" />
+                                            AI is thinking...
+                                        </> : <>
+                                            <Cpu className="h-4 w-4" />
+                                            Generate with AI
                                         </>}
                                 </button>
                             </form>

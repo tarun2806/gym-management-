@@ -29,17 +29,20 @@ public class PlanController {
     private final MemberRepository memberRepository;
     private final TrainerRepository trainerRepository;
     private final OrgContextService orgContext;
+    private final GeminiService geminiService;
 
     public PlanController(WorkoutPlanRepository workoutRepository,
                           DietPlanRepository dietRepository,
                           MemberRepository memberRepository,
                           TrainerRepository trainerRepository,
-                          OrgContextService orgContext) {
+                          OrgContextService orgContext,
+                          GeminiService geminiService) {
         this.workoutRepository = workoutRepository;
         this.dietRepository = dietRepository;
         this.memberRepository = memberRepository;
         this.trainerRepository = trainerRepository;
         this.orgContext = orgContext;
+        this.geminiService = geminiService;
     }
 
     /** Referenced member/trainer must exist AND belong to this org — a
@@ -130,6 +133,71 @@ public class PlanController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         workoutRepository.delete(p);
         return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
+    /**
+     * AI diet-plan generation via the server-side Gemini proxy. Org-scoped
+     * and role-gated like plan creation; inputs are strictly validated and
+     * the result is NOT persisted — the client saves it via POST /diet-plans.
+     */
+    @PostMapping("/diet-plans/ai-generate")
+    public Map<String, Object> aiGenerateDiet(@RequestHeader("X-Org-Id") String orgId,
+                                              @RequestBody Map<String, Object> body) {
+        orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff", "trainer");
+        Map<String, Object> in = new java.util.LinkedHashMap<>();
+        in.put("age", boundedInt(body, "age", 10, 100));
+        in.put("gender", oneOf(body, "gender", "male", "female"));
+        in.put("height", boundedInt(body, "height", 100, 250));
+        in.put("weight", boundedInt(body, "weight", 30, 300));
+        in.put("activity_level", boundedDouble(body, "activity_level", 1.0, 2.5));
+        in.put("goal", oneOf(body, "goal", "fat-loss", "muscle-gain", "maintenance"));
+        in.put("diet_preference", oneOf(body, "diet_preference", "veg", "eggitarian", "non-veg"));
+        String memberId = str(body, "member_id");
+        if (memberId != null && !memberId.isBlank()) {
+            requireOrgMember(orgId, memberId);
+        }
+        Map<String, Object> plan = new java.util.LinkedHashMap<>(geminiService.generateDietPlan(in));
+        plan.put("goals", in.get("goal"));
+        plan.put("dietPreference", in.get("diet_preference"));
+        if (memberId != null && !memberId.isBlank()) {
+            plan.put("member_id", memberId);
+        }
+        return plan;
+    }
+
+    private static Integer boundedInt(Map<String, Object> b, String k, int min, int max) {
+        Object v = b.get(k);
+        int n;
+        try {
+            n = v == null ? 0 : Integer.parseInt(v.toString().trim());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, k + " must be a whole number");
+        }
+        if (n < min || n > max) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, k + " out of range");
+        }
+        return n;
+    }
+
+    private static Double boundedDouble(Map<String, Object> b, String k, double min, double max) {
+        Object v = b.get(k);
+        double n;
+        try {
+            n = v == null ? 0 : Double.parseDouble(v.toString().trim());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, k + " must be a number");
+        }
+        if (n < min || n > max) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, k + " out of range");
+        }
+        return n;
+    }
+
+    private static String oneOf(Map<String, Object> b, String k, String... allowed) {
+        String v = str(b, k);
+        if (v == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, k + " is required");
+        for (String a : allowed) if (a.equalsIgnoreCase(v.trim())) return a;
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unsupported " + k);
     }
 
     // ─── Diet plans ──────────────────────────────────────────────────────────

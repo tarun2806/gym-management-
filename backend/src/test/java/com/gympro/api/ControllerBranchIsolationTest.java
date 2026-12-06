@@ -300,7 +300,8 @@ class ControllerBranchIsolationTest {
         // Trainers keep plan-management reads.
         var plans = new com.gympro.api.training.PlanController(
                 mock(WorkoutPlanRepository.class), mock(DietPlanRepository.class),
-                memberRepo, trainerRepo, orgContext);
+                memberRepo, trainerRepo, orgContext,
+                mock(com.gympro.api.training.GeminiService.class));
         assertDoesNotThrow(() -> plans.listWorkouts("org1"));
     }
 

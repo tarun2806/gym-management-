@@ -11,6 +11,7 @@ import com.gympro.api.pt.PtController;
 import com.gympro.api.repository.*;
 import com.gympro.api.security.AppUserPrincipal;
 import com.gympro.api.training.PlanController;
+import com.gympro.api.training.GeminiService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -132,7 +133,7 @@ class CrossTenantReferenceTest {
     void workoutPlanRejectsForeignOrgMember() {
         login("org1", "trainer");
         when(memberRepo.findById("mem-foreign")).thenReturn(Optional.of(orgMember("org2")));
-        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext);
+        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext, mock(GeminiService.class));
         assertEquals(400, statusOf(() -> c.createWorkout("org1",
                 Map.of("member_id", "mem-foreign", "name", "Plan"))));
         verify(workoutRepo, never()).save(any());
@@ -142,7 +143,7 @@ class CrossTenantReferenceTest {
     void workoutPlanRejectsForeignOrgTrainer() {
         login("org1", "trainer");
         when(trainerRepo.findById("tr-foreign")).thenReturn(Optional.of(orgTrainer("org2")));
-        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext);
+        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext, mock(GeminiService.class));
         assertEquals(400, statusOf(() -> c.createWorkout("org1",
                 Map.of("trainer_id", "tr-foreign", "name", "Plan"))));
         verify(workoutRepo, never()).save(any());
@@ -152,7 +153,7 @@ class CrossTenantReferenceTest {
     void dietPlanRejectsForeignOrgMember() {
         login("org1", "trainer");
         when(memberRepo.findById("mem-foreign")).thenReturn(Optional.of(orgMember("org2")));
-        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext);
+        var c = new PlanController(workoutRepo, dietRepo, memberRepo, trainerRepo, orgContext, mock(GeminiService.class));
         assertEquals(400, statusOf(() -> c.createDiet("org1",
                 Map.of("member_id", "mem-foreign", "name", "Diet"))));
         verify(dietRepo, never()).save(any());
