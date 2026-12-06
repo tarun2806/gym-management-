@@ -29,6 +29,12 @@ const badge = (s) => {
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 
+const REQUEST_TYPE_LABELS = {
+  DEMO: "Demo request",
+  OWNER_ACCOUNT: "Gym owner account",
+  EXISTING_GYM: "Access to existing gym",
+};
+
 export default function Enquiries() {
   const [stats, setStats] = useState(null);
   const [data, setData] = useState(null);
@@ -278,6 +284,11 @@ export default function Enquiries() {
                   <div>
                     <h2 className="text-lg font-bold">{detail.full_name}</h2>
                     <p className="text-sm text-slate-500">{detail.organization_name} · {detail.city} · {detail.branch_count} branch(es)</p>
+                    {detail.request_type && (
+                      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
+                        {REQUEST_TYPE_LABELS[detail.request_type] || detail.request_type}
+                      </p>
+                    )}
                   </div>
                   {badge(detail.status)}
                 </div>

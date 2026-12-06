@@ -6,7 +6,14 @@ import { api, ApiError } from "../../lib/api";
 const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$/;
 const PHONE_RE = /^[+()\-\s\d]{7,20}$/;
 
+const REQUEST_TYPES = [
+  { value: "DEMO", label: "Request a GymPro demo", hint: "See the platform in action before committing." },
+  { value: "OWNER_ACCOUNT", label: "Gym owner account", hint: "I want to run my own gym on GymPro." },
+  { value: "EXISTING_GYM", label: "Access to an existing gym", hint: "My gym already uses GymPro — I need an account or role." },
+];
+
 const initialForm = {
+  request_type: "DEMO",
   full_name: "",
   organization_name: "",
   email: "",
@@ -67,6 +74,7 @@ export default function Contact() {
           phone: form.phone.trim(),
           city: form.city.trim(),
           branch_count: Number.parseInt(form.branch_count, 10),
+          request_type: form.request_type,
           message: form.message.trim() || null,
           kind: "ENQUIRY",
         },
@@ -132,6 +140,36 @@ export default function Contact() {
               </p>
             )}
             <form onSubmit={submit} noValidate className="space-y-5">
+              <fieldset>
+                <legend className="text-sm font-semibold">
+                  What are you interested in? <span className="text-red-600">*</span>
+                </legend>
+                <div className="mt-2 space-y-2">
+                  {REQUEST_TYPES.map((t) => (
+                    <label
+                      key={t.value}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                        form.request_type === t.value
+                          ? "border-brand-600 bg-brand-50"
+                          : "border-slate-300 bg-white hover:border-slate-400"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="request_type"
+                        value={t.value}
+                        checked={form.request_type === t.value}
+                        onChange={set("request_type")}
+                        className="mt-0.5 h-4 w-4 accent-brand-700"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-900">{t.label}</span>
+                        <span className="block text-xs text-slate-500">{t.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div>
                 <label htmlFor="full_name" className="text-sm font-semibold">
                   Full name <span className="text-red-600">*</span>

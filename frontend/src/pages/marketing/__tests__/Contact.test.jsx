@@ -97,6 +97,7 @@ describe("Contact page", () => {
         phone: "+91 98765 43210",
         city: "Mumbai",
         branch_count: 1,
+        request_type: "DEMO",
         message: "Interested in multi-branch",
         kind: "ENQUIRY",
       }),
@@ -105,6 +106,22 @@ describe("Contact page", () => {
       await screen.findByText(/thank you for contacting gympro/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/does not create an account or activate a subscription/i)).toBeInTheDocument();
+  });
+
+  it("sends the selected request type (owner account / existing gym)", async () => {
+    api.mockResolvedValue({ received: true, duplicate: false });
+    const user = userEvent.setup();
+    renderContact();
+    await user.click(screen.getByLabelText(/Gym owner account/));
+    await fillValid(user);
+    await user.click(screen.getByRole("button", { name: /send enquiry/i }));
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+    expect(api).toHaveBeenCalledWith(
+      "/api/onboarding-requests",
+      expect.objectContaining({
+        body: expect.objectContaining({ request_type: "OWNER_ACCOUNT", kind: "ENQUIRY" }),
+      })
+    );
   });
 
   it("treats duplicate response identically to success (privacy-safe)", async () => {

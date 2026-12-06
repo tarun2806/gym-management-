@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const inviteParams = () => new URLSearchParams(window.location.hash.split("?")[1] || "");
 import { ShieldCheck, CalendarCheck2, Users2, Wallet  , Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
@@ -445,6 +445,11 @@ const Login = () => {
                   : mode === "owner" ? "Activation keys are issued by GymPro. Contact the platform vendor if you do not have one."
                   : mode === "member" ? "Ask your gym administrator for an invitation if you do not have a token."
                   : "Trouble signing in? Ask your gym administrator to confirm your account is active."}
+              </p>
+              <p className="mt-2 text-[12px] font-semibold">
+                <Link to="/contact" className="text-brand-400 underline-offset-2 hover:text-brand-300 hover:underline">
+                  New to GymPro? Request access
+                </Link>
               </p>
             </div>
           </Card>

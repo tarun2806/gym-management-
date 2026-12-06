@@ -23,10 +23,14 @@ public final class OnboardingRequestValidator {
 
     private OnboardingRequestValidator() {}
 
+    /** Enquiry intent codes accepted from the public contact form. */
+    public static final java.util.Set<String> REQUEST_TYPES = java.util.Set.of(
+            "DEMO", "OWNER_ACCOUNT", "EXISTING_GYM");
+
     /** Normalized, validated submission payload. {@code kind} is ACTIVATION or ENQUIRY. */
     public record ValidatedRequest(String fullName, String organizationName, String email,
                                    String phone, String city, int branchCount, String message,
-                                   String kind) {}
+                                   String kind, String requestType) {}
 
     public static ValidatedRequest validate(Map<String, Object> body) {
         if (body == null) bad("request body required");
@@ -38,7 +42,8 @@ public final class OnboardingRequestValidator {
                 required(body, "city", 120),
                 branchCount(body),
                 optionalMessage(body),
-                kind(body));
+                kind(body),
+                requestType(body));
     }
 
     /** Optional submission kind — defaults to ACTIVATION; anything else is rejected. */
@@ -52,6 +57,16 @@ public final class OnboardingRequestValidator {
         }
         bad("unsupported request kind");
         return null; // unreachable
+    }
+
+    /** Optional enquiry intent — only meaningful for ENQUIRY submissions. */
+    private static String requestType(Map<String, Object> b) {
+        Object v = b.get("request_type");
+        if (v == null) return null;
+        String s = v.toString().trim().toUpperCase();
+        if (s.isEmpty()) return null;
+        if (!REQUEST_TYPES.contains(s)) bad("unsupported request type");
+        return s;
     }
 
     /** Canonical email form — lowercase, trimmed. Single rule everywhere. */

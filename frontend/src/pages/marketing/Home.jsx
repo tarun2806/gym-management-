@@ -193,10 +193,10 @@ export default function Home() {
       <section className="bg-ink-900 text-white">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <h2 className="font-display text-3xl font-semibold">Ready to run your gym on GymPro?</h2>
-          <p className="mt-3 max-w-xl text-slate-300">Create an owner account with a valid activation key and your 14-day trial starts automatically.</p>
+          <p className="mt-3 max-w-xl text-slate-300">GymPro is invitation-based — request access and our team will review your gym and send you an activation key to start your trial.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/login" className="rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-500">Get Started</Link>
-            <Link to="/contact" className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/5">Contact us</Link>
+            <Link to="/contact" className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/5">Request access</Link>
           </div>
         </div>
       </section>

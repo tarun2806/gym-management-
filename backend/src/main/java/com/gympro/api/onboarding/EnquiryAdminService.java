@@ -253,6 +253,7 @@ public class EnquiryAdminService {
         m.put("phone", r.getPhone());
         m.put("city", r.getCity());
         m.put("branch_count", r.getBranchCount());
+        m.put("request_type", r.getRequestType());
         m.put("status", r.getStatus());
         m.put("created_at", r.getCreatedAt());
         m.put("updated_at", r.getUpdatedAt());

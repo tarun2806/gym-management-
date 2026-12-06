@@ -73,6 +73,56 @@ backend/           Spring Boot REST API
 docs/              deployment, security, integration, features, qa, release, audit, product docs
 ```
 
+## Access & Onboarding
+
+GymPro is a multi-organization gym management platform designed to help gym owners manage members, trainers, memberships, attendance, payments, and daily operations.
+
+### Accessing GymPro
+
+GymPro currently uses an **invitation-based onboarding system** managed by the Platform Administrator. If you are interested in:
+
+- Testing GymPro for your gym
+- Using GymPro to manage your fitness center
+- Exploring the platform as a gym owner
+- Getting access for your trainers or members
+
+Please contact us through the **Contact Us** page on our website. Our Platform Administrator will review your request and provide an appropriate invitation link.
+
+> **Important:** GymPro is invitation-based. Public registration does not automatically grant access to an organization or its management features — users cannot independently create an organization and start using the platform without approval.
+
+### How to Get Started
+
+1. **Contact Us** — submit a request explaining whether you want a demo or to use GymPro for your gym.
+2. **Receive an Invitation** — the Platform Administrator reviews your request and issues an invitation or activation key.
+3. **Register Your Account** — open the invitation link and complete registration.
+4. **Set Up Your Organization** — if approved for gym ownership, access your organization workspace and configure your gym.
+5. **Invite Your Team** — invite trainers, staff, and members through the appropriate invitation workflows.
+6. **Start Managing Your Gym** — manage memberships, attendance, payments, trainers, reports, and other gym operations.
+
+### Platform Roles
+
+| Role | Access |
+|---|---|
+| Platform Administrator | Manages organizations, platform access, and onboarding |
+| Gym Owner | Manages their gym, staff, memberships, and operations |
+| Gym Admin | Manages permitted gym operations |
+| Branch Manager | Manages assigned branch operations |
+| Trainer | Accesses trainer-specific features and assigned clients |
+| Member | Accesses their membership and member portal |
+
+Access is controlled by role-based permissions and organization-level isolation.
+
+### Request an Invitation
+
+Interested in trying GymPro? Contact us through the website's Contact Us page to request an invitation. Please include:
+
+- Your name
+- Email address
+- Gym or organization name
+- Whether you want a demo or to use GymPro for your gym
+
+Invitation approval and access are managed by the GymPro Platform Administrator.
+
 ## Getting Started
 
 **Prerequisites**: Java 25, Maven, Node 20+, Docker Desktop, a Firebase project.

@@ -18,6 +18,7 @@ public class OnboardingRequest {
     @Column(nullable = false, length = 120) private String city;
     @Column(name = "branch_count", nullable = false) private Integer branchCount;
     @Column(columnDefinition = "TEXT") private String message;
+    @Column(name = "request_type", length = 30) private String requestType;
     @Column(nullable = false, length = 20) private String kind = "ACTIVATION";
     @Column(nullable = false, length = 30) private String status = "NEW";
     @Column(name = "internal_notes", columnDefinition = "TEXT") private String internalNotes;
@@ -43,6 +44,7 @@ public class OnboardingRequest {
     public String getCity() { return city; } public void setCity(String v) { city = v; }
     public Integer getBranchCount() { return branchCount; } public void setBranchCount(Integer v) { branchCount = v; }
     public String getMessage() { return message; } public void setMessage(String v) { message = v; }
+    public String getRequestType() { return requestType; } public void setRequestType(String v) { requestType = v; }
     public String getKind() { return kind; } public void setKind(String v) { kind = v; }
     public String getStatus() { return status; } public void setStatus(String v) { status = v; }
     public String getInternalNotes() { return internalNotes; } public void setInternalNotes(String v) { internalNotes = v; }

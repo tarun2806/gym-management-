@@ -184,6 +184,21 @@ class OnboardingDomainTest {
         assertNull(OnboardingRequestValidator.validate(b).message());
     }
 
+    @Test
+    void requestTypeValidatedAndNormalized() {
+        assertNull(OnboardingRequestValidator.validate(validBody()).requestType());
+        for (String t : new String[]{"DEMO", "OWNER_ACCOUNT", "EXISTING_GYM"}) {
+            Map<String, Object> b = validBody();
+            b.put("request_type", t.toLowerCase());
+            assertEquals(t, OnboardingRequestValidator.validate(b).requestType());
+        }
+        Map<String, Object> b = validBody();
+        b.put("request_type", "PARTNER");
+        assertThrows(ResponseStatusException.class, () -> OnboardingRequestValidator.validate(b));
+        b.put("request_type", "x".repeat(31));
+        assertThrows(ResponseStatusException.class, () -> OnboardingRequestValidator.validate(b));
+    }
+
     // ── Duplicate-detection normalization ────────────────────────────────
 
     @Test

@@ -72,6 +72,7 @@ public class OnboardingRequestService {
         r.setCity(v.city());
         r.setBranchCount(v.branchCount());
         r.setMessage(v.message());
+        r.setRequestType(v.requestType());
         r.setKind(v.kind());
         r.setStatus(OnboardingRequestStatus.NEW.name());
         r.setCreatedAt(now);
