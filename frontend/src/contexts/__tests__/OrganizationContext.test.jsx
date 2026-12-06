@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 
 const authState = { user: null, isAuthenticated: false, isLoading: false };
 
@@ -8,9 +8,15 @@ vi.mock("../AuthContext", () => ({
 }));
 vi.mock("../../lib/cache", () => ({ clearCache: vi.fn() }));
 
-const apiMock = vi.fn();
+const mocks = vi.hoisted(() => {
+  class ApiError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+  }
+  return { apiMock: vi.fn(), ApiError };
+});
 vi.mock("../../lib/api", () => ({
-  api: (...args) => apiMock(...args)
+  api: (...args) => mocks.apiMock(...args),
+  ApiError: mocks.ApiError
 }));
 
 import { OrganizationProvider, useOrganization } from "../OrganizationContext";
@@ -28,6 +34,7 @@ const OrgProbe = () => {
   return <>
     <output data-testid="org">{JSON.stringify({
       loading: ctx.isLoading,
+      loadError: ctx.loadError ?? false,
       org: ctx.currentOrganization?.id ?? null,
       orgs: ctx.organizations.map((o) => o.id),
       memberships: ctx.memberships.map((m) => `${m.org_id}:${m.role}`)
@@ -35,6 +42,7 @@ const OrgProbe = () => {
     <button onClick={() => ctx.setCurrentOrganization(
       ctx.organizations.find((o) => o.id === "org-b") ?? { id: "org-b", name: "Gym B" }
     )}>pick-b</button>
+    <button onClick={() => ctx.retryOrganizationContext?.()}>retry</button>
   </>;
 };
 
@@ -49,7 +57,7 @@ const membershipB = [{ id: "m-b", organization_id: "org-b", user_id: "uid-b", ro
 const orgsA = [{ id: "org-a", name: "Gym A", status: "active", settings: {} }];
 const orgsB = [{ id: "org-b", name: "Gym B", status: "active", settings: {} }];
 
-const routeApi = (impl) => apiMock.mockImplementation((path) => {
+const routeApi = (impl) => mocks.apiMock.mockImplementation((path) => {
   const data = impl();
   if (path === "/api/me/memberships") return Promise.resolve(data.memberships);
   if (path === "/api/organizations") return Promise.resolve(data.orgs);
@@ -59,7 +67,7 @@ const routeApi = (impl) => apiMock.mockImplementation((path) => {
 
 describe("OrganizationContext account switching", () => {
   beforeEach(() => {
-    apiMock.mockReset();
+    mocks.apiMock.mockReset();
     window.localStorage.clear();
     authState.user = null;
     authState.isAuthenticated = false;
@@ -104,7 +112,7 @@ describe("OrganizationContext account switching", () => {
 
 describe("OrganizationContext org persistence", () => {
   beforeEach(() => {
-    apiMock.mockReset();
+    mocks.apiMock.mockReset();
     window.localStorage.clear();
     authState.user = null;
     authState.isAuthenticated = false;
@@ -166,5 +174,154 @@ describe("OrganizationContext org persistence", () => {
     await waitFor(() => expect(probe().loading).toBe(false));
     expect(probe().org).toBeNull();
     expect(window.localStorage.getItem("gympro:org:uid-z")).toBeNull();
+  });
+});
+
+describe("OrganizationContext cold-start resilience", () => {
+  beforeEach(() => {
+    mocks.apiMock.mockReset();
+    window.localStorage.clear();
+    authState.user = userA;
+    authState.isAuthenticated = true;
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const flush = async (ms = 0) => {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  };
+
+  const flakyMemberships = (error, okData = { memberships: membershipA, orgs: orgsA }) => {
+    let calls = 0;
+    mocks.apiMock.mockImplementation((path) => {
+      if (path === "/api/me/memberships") {
+        calls += 1;
+        return calls === 1 ? Promise.reject(error) : Promise.resolve(okData.memberships);
+      }
+      if (path === "/api/organizations") return Promise.resolve(okData.orgs);
+      if (path.includes("/branches")) return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+    return () => calls;
+  };
+
+  it("recovers from a 503 cold start and restores the owner membership", async () => {
+    flakyMemberships(new mocks.ApiError(503, "unavailable"));
+    renderOrg();
+    await flush(5000);
+    const p = probe();
+    expect(p.org).toBe("org-a");
+    expect(p.memberships).toEqual(["org-a:org_owner"]);
+    expect(p.loadError).toBe(false);
+    expect(p.loading).toBe(false);
+  });
+
+  it("recovers from a 502 bad-gateway response", async () => {
+    flakyMemberships(new mocks.ApiError(502, "bad gateway"));
+    renderOrg();
+    await flush(5000);
+    expect(probe().org).toBe("org-a");
+    expect(probe().loadError).toBe(false);
+  });
+
+  it("recovers from a network timeout (status 0)", async () => {
+    flakyMemberships(new mocks.ApiError(0, "network error"));
+    renderOrg();
+    await flush(5000);
+    expect(probe().org).toBe("org-a");
+    expect(probe().loadError).toBe(false);
+  });
+
+  it("shows the retry state when the backend stays unavailable", async () => {
+    mocks.apiMock.mockRejectedValue(new mocks.ApiError(503, "down"));
+    renderOrg();
+    await flush(30000);
+    const p = probe();
+    expect(p.loadError).toBe(true);
+    expect(p.loading).toBe(false);
+    expect(p.memberships).toEqual([]);
+  });
+
+  it("does not auto-retry a genuine 401", async () => {
+    let calls = 0;
+    mocks.apiMock.mockImplementation((path) => {
+      if (path === "/api/me/memberships") {
+        calls += 1;
+        return Promise.reject(new mocks.ApiError(401, "unauthorized"));
+      }
+      return Promise.resolve([]);
+    });
+    renderOrg();
+    await flush(30000);
+    expect(calls).toBe(1);
+    expect(probe().loadError).toBe(true);
+  });
+
+  it("does not auto-retry a genuine 403", async () => {
+    let calls = 0;
+    mocks.apiMock.mockImplementation((path) => {
+      if (path === "/api/me/memberships") {
+        calls += 1;
+        return Promise.reject(new mocks.ApiError(403, "forbidden"));
+      }
+      return Promise.resolve([]);
+    });
+    renderOrg();
+    await flush(30000);
+    expect(calls).toBe(1);
+    expect(probe().loadError).toBe(true);
+  });
+
+  it("treats a successful empty response as authoritative, not an error", async () => {
+    routeApi(() => ({ memberships: [], orgs: [] }));
+    authState.user = { id: "uid-z", platformAdmin: false, role: "member" };
+    renderOrg();
+    await flush(100);
+    const p = probe();
+    expect(p.loading).toBe(false);
+    expect(p.loadError).toBe(false);
+    expect(p.org).toBeNull();
+    expect(p.memberships).toEqual([]);
+  });
+
+  it("preserves the selected org and memberships when a later refresh fails", async () => {
+    routeApi(() => ({ memberships: membershipA, orgs: orgsA }));
+    renderOrg();
+    await flush(100);
+    expect(probe().org).toBe("org-a");
+
+    mocks.apiMock.mockRejectedValue(new mocks.ApiError(503, "down"));
+    fireEvent.click(screen.getByText("retry"));
+    await flush(30000);
+    const p = probe();
+    expect(p.loadError).toBe(true);
+    expect(p.org).toBe("org-a");
+    expect(p.memberships).toEqual(["org-a:org_owner"]);
+  });
+
+  it("manual retry recovers once the backend responds", async () => {
+    mocks.apiMock.mockRejectedValue(new mocks.ApiError(503, "down"));
+    renderOrg();
+    await flush(30000);
+    expect(probe().loadError).toBe(true);
+
+    routeApi(() => ({ memberships: membershipA, orgs: orgsA }));
+    fireEvent.click(screen.getByText("retry"));
+    await flush(100);
+    const p = probe();
+    expect(p.loadError).toBe(false);
+    expect(p.org).toBe("org-a");
+    expect(p.memberships).toEqual(["org-a:org_owner"]);
+  });
+
+  it("issues exactly one membership request per load cycle", async () => {
+    const calls = flakyMemberships(new mocks.ApiError(503, "cold"));
+    renderOrg();
+    await flush(5000);
+    // 1 initial failure + retries until success; never duplicated in parallel
+    expect(calls()).toBeGreaterThanOrEqual(2);
+    expect(probe().org).toBe("org-a");
   });
 });

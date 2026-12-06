@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { roleHas, resolveOrgRole } from "../lib/permissions";
 import { clearCache } from "../lib/cache";
 import { useAuth } from "./AuthContext";
@@ -50,8 +50,11 @@ const OrganizationProvider = ({ children }) => {
   const [branches, setBranches] = useState([]);
   const [memberships, setMemberships] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const loadSeq = useRef(0);
   const lastUid = useRef(null);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const resetTenantState = useCallback(() => {
     setCurrentOrganizationState(null);
     setCurrentBranchState(null);
@@ -102,6 +105,7 @@ const OrganizationProvider = ({ children }) => {
     let cancelled = false;
     const load = async () => {
       setIsLoading(true);
+      setLoadError(false);
       const uid = user.id;
       // Account switch (A -> B without an intervening signed-out render):
       // drop the previous account's org/branch before any B-scoped fetch so
@@ -110,13 +114,45 @@ const OrganizationProvider = ({ children }) => {
         lastUid.current = uid;
         resetTenantState();
       }
-      try {
-        const rows = await loadMemberships();
+      // Bounded retry for transient failures (cold start, 502/503/504,
+      // network drops, timeouts). A failed request must NEVER be treated as
+      // an authoritative empty membership list — existing tenant state is
+      // preserved until a real response arrives.
+      const delays = [800, 1600, 3200, 6400];
+      let rows;
+      let orgRows;
+      let failed = false;
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
         if (cancelled || seq !== loadSeq.current) return;
-        const active = rows.filter((m) => m.status !== "suspended" && m.status !== "pending");
+        try {
+          rows = await loadMemberships();
+          orgRows = await api("/api/organizations");
+          failed = false;
+          break;
+        } catch (err) {
+          const transient = !(err instanceof ApiError)
+            || err.status === 0 || err.status === 429 || err.status >= 500;
+          if (!transient || attempt === delays.length) {
+            console.error("Error loading organization context:", err);
+            failed = true;
+            break;
+          }
+          await sleep(delays[attempt] * (0.5 + Math.random()));
+        }
+      }
+      if (cancelled || seq !== loadSeq.current) return;
+      if (failed) {
+        // Keep whatever tenant state exists (possibly none on a cold load) —
+        // loadError drives the reconnect UI instead of a false
+        // "no membership" verdict. Nothing is cleared or guessed here.
+        setLoadError(true);
+        setIsLoading(false);
+        return;
+      }
+      {
+        const active = rows
+            .filter((m) => m.status !== "suspended" && m.status !== "pending");
         setMemberships(active);
-        const orgRows = await api("/api/organizations");
-        if (cancelled || seq !== loadSeq.current) return;
         const orgs = orgRows.map(mapOrg).filter((o) => o.status !== "suspended");
         if (cancelled || seq !== loadSeq.current) return;
         setOrganizations(orgs);
@@ -139,18 +175,14 @@ const OrganizationProvider = ({ children }) => {
         if (initial) {
           void loadBranchesForOrg(initial.id);
         }
-      } catch (err) {
-        console.error("Error loading organization context:", err);
-        if (!cancelled) resetTenantState();
-      } finally {
-        if (!cancelled) setIsLoading(false);
       }
+      if (!cancelled) setIsLoading(false);
     };
     void load();
     return () => {
       cancelled = true;
     };
-  }, [user?.id, isAuthenticated]);
+  }, [user?.id, isAuthenticated, reloadNonce]);
   useEffect(() => {
     if (!user) return;
     const onStorage = (e) => {
@@ -214,6 +246,9 @@ const OrganizationProvider = ({ children }) => {
     const branch = branches.find((b) => b.id === branchId);
     if (branch) setCurrentBranch(branch);
   }, [branches, setCurrentBranch]);
+  const retryOrganizationContext = useCallback(() => {
+    setReloadNonce((n) => n + 1);
+  }, []);
   const value = {
     currentOrganization,
     currentBranch,
@@ -223,6 +258,8 @@ const OrganizationProvider = ({ children }) => {
     setCurrentOrganization,
     setCurrentBranch,
     isLoading: isLoading || authLoading,
+    loadError,
+    retryOrganizationContext,
     hasPermission,
     switchOrganization,
     switchBranch
