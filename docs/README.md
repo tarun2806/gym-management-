@@ -2,7 +2,12 @@
 
 Root [`README.md`](../README.md) is the entry point — overview, stack, setup, testing, deployment.
 
-## Start here
+## Current documentation (authoritative)
+
+- [`docs/API.md`](API.md) — full REST endpoint reference grouped by domain
+- [`docs/DEPLOYMENT.md`](DEPLOYMENT.md) — deployment architecture, security, env vars, operations & incident recovery
+- [`docs/database/DATABASE.md`](database/DATABASE.md) — schema architecture, ER diagram, Flyway conventions, financial tables
+- [`backend/README.md`](../backend/README.md) · [`frontend/README.md`](../frontend/README.md) — module setup guides
 - [Architecture](architecture/ARCHITECTURE.md) — request flow, identity model, RBAC matrix
 - [Deployment](deployment/RENDER_DEPLOYMENT.md) · [Vercel](deployment/VERCEL_DEPLOYMENT.md) — current deploy guides
 - [Environment variables](deployment/BACKEND_ENVIRONMENT_VARIABLES.md) · [Frontend](deployment/FRONTEND_ENVIRONMENT_VARIABLES.md)

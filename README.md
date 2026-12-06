@@ -1,6 +1,6 @@
-# GYMPRO — Gym Management System
+# GymPro — Gym Management System
 
-A multi-tenant gym operations platform: a public marketing site, staff portal for members, memberships, classes, bookings, attendance, trainers, workout & diet plans, equipment, inventory, payments, and reporting — plus a member self-service portal, subscription billing (monthly & annual via Razorpay), onboarding/activation workflow, notifications, and platform administration. Built with React 19, Spring Boot 3.5, and MySQL/TiDB, secured by Firebase Authentication with server-side RBAC and organization/branch isolation.
+A multi-tenant gym operations platform: public marketing site, staff/owner portal for members, memberships, classes, bookings, attendance, trainers, workout & diet plans, equipment, inventory, payments, invoicing, and a full finance module (dashboard, P&L, payroll, expenses) — plus a member self-service portal, subscription billing (monthly & annual via Razorpay), onboarding/activation workflow, notifications, and platform administration. Built with React 19, Spring Boot 3.5, and MySQL/TiDB, secured by Firebase Authentication with server-side RBAC and organization/branch isolation.
 
 ## Live Demo
 
@@ -15,27 +15,26 @@ A multi-tenant gym operations platform: a public marketing site, staff portal fo
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot)](backend/pom.xml)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](frontend/package.json)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk)](backend/pom.xml)
-[![Tests](https://img.shields.io/badge/Tests-440%2B%20passing-brightgreen)](#testing)
 
 > Free-tier demo: the backend sleeps after ~15 min idle — the first request may take up to ~60s (cold start).
 
 ## Tech Stack
 
-**Frontend** (`frontend/`)
-- React 19 + JavaScript/JSX, Vite, Tailwind CSS, React Router
+**Frontend** (`frontend/`) — see [`frontend/README.md`](frontend/README.md)
+- React 19 + JavaScript/JSX, Vite 7, Tailwind CSS 3, React Router 7
 - Firebase JS SDK (Authentication only)
-- Public marketing site (home, features, live pricing, how-it-works, solutions, about, contact)
 - Vitest + Testing Library, Playwright E2E
 
-**Backend** (`backend/`)
+**Backend** (`backend/`) — see [`backend/README.md`](backend/README.md)
 - Java 25, Spring Boot 3.5.6, Spring Security, Spring Data JPA / Hibernate 6.6
-- MySQL Connector/J + HikariCP; Flyway migrations (V1–V14)
+- MySQL Connector/J + HikariCP; Flyway migrations **V1–V27**
 - Firebase Admin SDK (ID-token verification)
 - Razorpay SDK (subscription checkout + member-payment gateway)
-- Maven; JUnit/Mockito/Spring test suites
+- Google Gemini API (AI diet plans, server-side key only)
+- Maven; JUnit/Mockito/Spring test suites (~460 tests)
 
 **Infrastructure**
-- Vercel (frontend hosting), Render (backend Docker), MySQL/TiDB (database), Firebase Auth
+- Vercel (frontend hosting), Render (backend Docker), TiDB Cloud (database), Firebase Auth
 
 ## Features
 
@@ -44,16 +43,19 @@ A multi-tenant gym operations platform: a public marketing site, staff portal fo
 - **Subscription billing** — Razorpay order creation with server-side amounts, HMAC signature verification, idempotent activation/extension
 - **Onboarding workflow** — vendor-issued owner activation keys, member invitations, public activation requests & contact enquiries reviewed by platform admins
 - **Platform administration** — dashboard, organizations, plans, activation keys/requests, enquiries
-- **Multi-tenant** organizations & branches with server-side isolation
+- **Multi-tenant** organizations & branches with server-side isolation (`X-Org-Id`/`X-Branch-Id` + `OrgContextService`)
 - **RBAC**: platform admin, org owner/admin, branch manager, trainer, staff, member
 - Members, trainers, membership plans, subscriptions & entitlement gating
 - Classes & bookings (capacity + duplicate prevention), attendance check-in/out
-- Payments, invoices, expenses, payroll; Razorpay gateway for member payments and subscriptions
-- Workout & diet plans, PT packages/sessions
+- **Payments** — pending verification, duplicate-pending prevention, safe cancellation with mandatory reason + audit (V25); Razorpay gateway for member payments and subscriptions
+- **Billing** — invoices with server-computed totals, partial payments against outstanding balance, derived status lifecycle (V26)
+- **Finance** — cash-basis dashboard: revenue/expense/net-profit summary, P&L by source & category, branch breakdown, monthly trend (V27)
+- **Payroll** — employee-validated entries, full earnings structure (basic/commission/bonus/allowances/overtime − deductions − advances), draft→processed→paid workflow, payslips, period uniqueness (V27)
+- **Expenses** — approval workflow separate from payment status, pay/cancel with audit, filters, recurring flags (V27)
+- Workout & diet plans (incl. AI generation), PT packages/sessions
 - Equipment & inventory with stock-movement audit trail
 - Member self-service portal (`/api/me/*`)
 - Notifications & user preferences, membership-expiry scheduler
-- Dashboard & reports computed from live data
 
 ## Project Structure
 
@@ -61,6 +63,7 @@ A multi-tenant gym operations platform: a public marketing site, staff portal fo
 frontend/          React SPA (Vite) — marketing site + all app UI
   src/pages/marketing/   public pages (Home, Pricing, Contact, …)
   src/pages/platform/    platform-admin console
+  src/pages/payments/    Payments, Billing, Finance, Payroll, Expenses
   src/lib/api.js   API client (Firebase token + tenant headers)
   src/lib/firebase.js  Firebase client init (env-driven)
 backend/           Spring Boot REST API
@@ -68,9 +71,17 @@ backend/           Spring Boot REST API
     subscription/   plan catalog, checkout/verify, PlanSeedRunner
     onboarding/     activation requests, enquiries, admin services
     platform/       platform-admin APIs
-  src/main/resources/db/migration/  Flyway V1–V14
+    finance/        finance summary, P&L, employee directory
+    billing/        invoices    payroll/   payroll & payslips
+    expenses/       expenses    payments/  payments & Razorpay gateway
+  src/main/resources/db/migration/  Flyway V1–V27
   Dockerfile       Render deployment image
-docs/              deployment, security, integration, features, qa, release, audit, product docs
+  docker-compose.yml  local MySQL 8.4 (:3307)
+docs/              documentation — see docs/README.md index
+scripts/           DB backup/restore, smoke test, Firestore migration tools
+docs/database/     database architecture + ER diagram (DATABASE.md)
+docs/API.md        API endpoint reference
+docs/DEPLOYMENT.md deployment, security & operations guide
 ```
 
 ## Access & Onboarding
@@ -79,16 +90,9 @@ GymPro is a multi-organization gym management platform designed to help gym owne
 
 ### Accessing GymPro
 
-GymPro currently uses an **invitation-based onboarding system** managed by the Platform Administrator. If you are interested in:
+GymPro currently uses an **invitation-based onboarding system** managed by the Platform Administrator. If you are interested in testing GymPro, using it for your gym, or getting access for your trainers or members, contact us through the **Contact Us** page — the Platform Administrator reviews requests and issues an invitation or activation key.
 
-- Testing GymPro for your gym
-- Using GymPro to manage your fitness center
-- Exploring the platform as a gym owner
-- Getting access for your trainers or members
-
-Please contact us through the **Contact Us** page on our website. Our Platform Administrator will review your request and provide an appropriate invitation link.
-
-> **Important:** GymPro is invitation-based. Public registration does not automatically grant access to an organization or its management features — users cannot independently create an organization and start using the platform without approval.
+> **Important:** GymPro is invitation-based. Public registration does not automatically grant access to an organization — users cannot independently create an organization and start using the platform without approval.
 
 ### How to Get Started
 
@@ -114,14 +118,7 @@ Access is controlled by role-based permissions and organization-level isolation.
 
 ### Request an Invitation
 
-Interested in trying GymPro? Contact us through the website's Contact Us page to request an invitation. Please include:
-
-- Your name
-- Email address
-- Gym or organization name
-- Whether you want a demo or to use GymPro for your gym
-
-Invitation approval and access are managed by the GymPro Platform Administrator.
+Interested in trying GymPro? Contact us through the website's Contact Us page to request an invitation. Please include your name, email address, gym or organization name, and whether you want a demo or to use GymPro for your gym.
 
 ## Getting Started
 
@@ -147,27 +144,29 @@ npm install && npm run dev
 ## Environment Variables
 
 - **Frontend** (`frontend/.env`, public by design): `VITE_API_BASE_URL`, six `VITE_FIREBASE_*`, optional `VITE_RAZORPAY_KEY_ID`, `VITE_CONTACT_EMAIL`
-- **Backend** (`backend/.env`, server-only secrets): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_PATH` or `FIREBASE_SERVICE_ACCOUNT_JSON`, `PLATFORM_ADMIN_EMAILS`, `CORS_ALLOWED_ORIGINS`, `APP_BASE_URL`, optional `MAIL_*`, `RAZORPAY_*`, `APP_PLANS_SEED_ENABLED`
+- **Backend** (`backend/.env`, server-only secrets): `DB_URL`, `DB_USER`, `DB_PASSWORD`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_PATH` or `FIREBASE_SERVICE_ACCOUNT_JSON`, `PLATFORM_ADMIN_EMAILS`, `CORS_ALLOWED_ORIGINS`, `APP_BASE_URL`, `APP_INVITE_TOKEN_KEY`, optional `MAIL_*`, `RAZORPAY_*`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `APP_PLANS_SEED_ENABLED`, `MIGRATION_IMPORT_DIR`, `SPRING_PROFILES_ACTIVE`, `PORT`
 
-Full contracts: `frontend/.env.example`, `backend/.env.example`, `docs/deployment/BACKEND_ENVIRONMENT_VARIABLES.md`.
+Full contracts: `frontend/.env.example`, `backend/.env.example`, `docs/deployment/BACKEND_ENVIRONMENT_VARIABLES.md`, `docs/deployment/FRONTEND_ENVIRONMENT_VARIABLES.md`.
 
 ## Testing
 
 ```bash
-cd backend  && mvn test          # ~287 tests — auth, RBAC, tenant isolation, subscriptions, onboarding
-cd frontend && npx vitest run    # 155 tests
+cd backend  && mvn test          # ~460 tests — auth, RBAC, tenant isolation, finance, billing
+cd frontend && npm test          # ~350 Vitest tests
 cd frontend && npm run lint      # 0 errors
 cd frontend && npm run build     # production bundle
 ```
 
-Playwright E2E (29 specs, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGHT_E2E_REPORT.md` for repro steps.
+Playwright E2E (specs in `frontend/e2e/`, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGHT_E2E_REPORT.md` for repro steps.
 
 ## Deployment
 
 - **Frontend**: Vercel — auto-deploys `main`; config in `frontend/vercel.json`
-- **Backend**: Render — Docker (`backend/Dockerfile`); env vars in Render dashboard; `SPRING_PROFILES_ACTIVE=production` enforces fail-fast config validation
-- **Plan seeding in production is a deliberate, owner-approved step** (`APP_PLANS_SEED_ENABLED=true` on one controlled restart) — see `docs/release/PRODUCTION_FLYWAY_V12_RECOVERY_REPORT.md`
-- Runbooks: `docs/release/PRODUCTION_DEPLOYMENT_RUNBOOK.md`, `docs/release/FINAL_PROJECT_HANDOVER.md`
+- **Backend**: Render — Docker (`backend/Dockerfile`); env vars in Render dashboard; `SPRING_PROFILES_ACTIVE=production` enforces fail-fast config validation; Flyway applies pending migrations on startup
+- **Database**: TiDB Cloud — backups via `scripts/backup-db.sh` + provider PITR
+- **Plan seeding in production is a deliberate, owner-approved step** (`APP_PLANS_SEED_ENABLED=true` on one controlled restart)
+- **Docs**: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (deployment, security & operations), [`docs/database/DATABASE.md`](docs/database/DATABASE.md) (schema + ER diagram), [`docs/API.md`](docs/API.md) (endpoint reference)
+- Runbooks: `docs/release/PRODUCTION_DEPLOYMENT_RUNBOOK.md`, `docs/release/ROLLBACK_AND_RECOVERY_PLAN.md`
 - **Firebase CLI**: `.firebaserc` intentionally has no `default` alias — every command requires explicit project selection, e.g. `firebase deploy --only firestore:rules --project production` (project `gym-management-1d3a8`)
 
 ## Security
@@ -181,13 +180,31 @@ Playwright E2E (29 specs, isolated `gympro_it` stack) — see `docs/qa/PLAYWRIGH
 - No secrets in the repo — `.env*`, service-account JSON, keys all gitignored; verified clean git history
 - Reports: `docs/security/`, `docs/qa/SECURITY_AUDIT_REPORT.md`
 
+## Financial Rules (business logic)
+
+1. A pending payment is not collected revenue.
+2. A membership payment activates a membership only after successful verification.
+3. Cancelled payments must never activate memberships.
+4. Completed payments cannot be cancelled through the pending-payment cancellation workflow.
+5. Invoice payments and membership payments are never counted twice.
+6. Paying an ordinary invoice does not activate a membership.
+7. Payroll is counted as staff cost in the P&L — it is not duplicated as an expense.
+8. Finance reporting is cash-basis: revenue on completed payments, expenses on paid date, payroll on `status=paid`.
+
 ## Known Limitations
 
 - Plan feature/limit metadata (branches, members, staff per tier) is stored on plans but **not yet enforced** — see `docs/product/PLATFORM_PRICING_AND_ENTITLEMENTS.md`
-- Razorpay requires `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` to be configured per environment; offline payment recording works regardless
-- SMTP not configured — invitation/expiry emails require `MAIL_*` credentials
+- No refund/reversal workflow for completed payments (cancel is pending-only by design)
+- Recurring expenses can be configured but no scheduler auto-generates them yet
+- Finance aggregation loads org-scoped rows and aggregates in memory — fine at current scale; move to SQL `GROUP BY` if volume grows
+- Razorpay requires `RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` per environment; offline payment recording works regardless
+- SMTP not configured — invitation/expiry emails require `MAIL_*` credentials; `GEMINI_API_KEY` unset disables AI diet generation
 - Render free tier: ~1 min cold starts after 15 min idle
 - In-memory rate limiting is per-instance (fine at current scale)
+
+## Documentation
+
+See [`docs/README.md`](docs/README.md) for the full index — architecture, API reference, database design, deployment runbooks, security audits, and historical release/audit reports.
 
 ## License
 
