@@ -45,6 +45,7 @@ const stub = (name) => ({ default: () => <div>PAGE:{name}</div> });
 vi.mock("../pages/payments/Billing", () => stub("Billing"));
 vi.mock("../pages/payments/Expenses", () => stub("Expenses"));
 vi.mock("../pages/payments/Payroll", () => stub("Payroll"));
+vi.mock("../pages/payments/Finance", () => stub("Finance"));
 vi.mock("../pages/members/Reconciliation", () => stub("Reconciliation"));
 vi.mock("../pages/payments/Payments", () => stub("Payments"));
 vi.mock("../pages/workouts/PersonalTraining", () => stub("PersonalTraining"));
@@ -75,6 +76,7 @@ describe("App routing — route-to-component mapping", () => {
     ["/billing", "Billing"],
     ["/expenses", "Expenses"],
     ["/payroll", "Payroll"],
+    ["/finance", "Finance"],
     ["/reconciliation", "Reconciliation"],
     ["/payments", "Payments"],
     ["/personal-training", "PersonalTraining"],

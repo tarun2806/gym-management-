@@ -48,6 +48,7 @@ const PersonalTraining = lazy(() => import("./pages/workouts/PersonalTraining"))
 const Billing = lazy(() => import("./pages/payments/Billing"));
 const Expenses = lazy(() => import("./pages/payments/Expenses"));
 const Payroll = lazy(() => import("./pages/payments/Payroll"));
+const Finance = lazy(() => import("./pages/payments/Finance"));
 const Inventory = lazy(() => import("./pages/inventory/Inventory"));
 const PageFallback = () => <div className="flex h-[60vh] items-center justify-center">
     <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-900 border-t-transparent" />
@@ -237,6 +238,12 @@ function App() {
     path="/billing"
     element={<ProtectedRoute requiredCapability="payments">
                           <Billing />
+                        </ProtectedRoute>}
+  />
+                    <Route
+    path="/finance"
+    element={<ProtectedRoute requiredCapability="payments">
+                          <Finance />
                         </ProtectedRoute>}
   />
                     <Route

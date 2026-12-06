@@ -53,6 +53,7 @@ const SIDEBAR_GROUPS = [
     items: [
       { name: "Payments", href: "/payments", icon: CreditCard, cap: "payments" },
       { name: "Reconciliation", href: "/reconciliation", icon: ClipboardCheck, cap: "payments" },
+      { name: "Finance", href: "/finance", icon: BarChart, cap: "payments" },
       { name: "Billing", href: "/billing", icon: Receipt, cap: "payments" },
       { name: "Expenses", href: "/expenses", icon: Wallet, cap: "reports" },
       { name: "Payroll", href: "/payroll", icon: Landmark, cap: "admin" }

@@ -62,4 +62,25 @@ public class PayrollEntry {
 
     @Column(name = "created_at")
     private Instant createdAt;
+
+    @Column(nullable = false)
+    private BigDecimal allowances = BigDecimal.ZERO;
+
+    @Column(nullable = false)
+    private BigDecimal overtime = BigDecimal.ZERO;
+
+    /** Salary advances recovered this period — subtracted from net pay. */
+    @Column(name = "advance_adjustments", nullable = false)
+    private BigDecimal advanceAdjustments = BigDecimal.ZERO;
+
+    @Column(name = "payment_method", length = 30)
+    private String paymentMethod;
+
+    @Column(name = "transaction_reference", length = 100)
+    private String transactionReference;
+
+    @Column(name = "paid_by", length = 36)
+    private String paidBy;
+
+    private String notes;
 }

@@ -154,6 +154,29 @@ const paymentService = {
   }),
   summary: (scope) => api("/api/payments/summary", { scope: toScope(scope) })
 };
+const financeService = {
+  summary: (scope, { from, to, branchId } = {}) => {
+    const q = new URLSearchParams();
+    if (from) q.set("from", from);
+    if (to) q.set("to", to);
+    if (branchId) q.set("branch_id", branchId);
+    const qs = q.toString();
+    return api(`/api/finance/summary${qs ? `?${qs}` : ""}`, { scope: toScope(scope) });
+  },
+  pl: (scope, { from, to, branchId } = {}) => {
+    const q = new URLSearchParams({ from, to });
+    if (branchId) q.set("branch_id", branchId);
+    return api(`/api/finance/pl?${q}`, { scope: toScope(scope) });
+  },
+  employees: (scope, { q, type, branchId } = {}) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (type) params.set("type", type);
+    if (branchId) params.set("branch_id", branchId);
+    const qs = params.toString();
+    return api(`/api/finance/employees${qs ? `?${qs}` : ""}`, { scope: toScope(scope) });
+  }
+};
 const equipmentService = {
   list: (scope) => cached(scopeKey("equipment", scope), LIST_TTL_MS, async () => {
     const rows = await api("/api/equipment", { scope: toScope(scope) });
@@ -325,6 +348,7 @@ export {
   attendanceService,
   classService,
   equipmentService,
+  financeService,
   memberInviteService,
   memberPortalService,
   memberService,

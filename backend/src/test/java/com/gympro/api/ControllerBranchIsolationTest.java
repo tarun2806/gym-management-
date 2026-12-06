@@ -104,16 +104,16 @@ class ControllerBranchIsolationTest {
     @Test
     void expenseListCrossOrgDenied() {
         login("org1", null, "org_owner");
-        var c = new ExpenseController(expenseRepo, orgContext);
+        var c = new ExpenseController(expenseRepo, mock(SystemLogRepository.class), orgContext);
         assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> c.list("org2")).getStatusCode().value());
+                () -> c.list("org2", null, null, null, null, null)).getStatusCode().value());
         verifyNoInteractions(expenseRepo);
     }
 
     @Test
     void payrollListBranchScoped() {
         login("org1", "bA", "org_admin");
-        var c = new PayrollController(payrollRepo, orgContext);
+        var c = new PayrollController(payrollRepo, mock(OrganizationMembershipRepository.class), mock(TrainerRepository.class), mock(UserRepository.class), mock(SystemLogRepository.class), orgContext);
         when(payrollRepo.findByOrganizationIdAndBranchId("org1", "bA")).thenReturn(List.of());
         c.list("org1");
         verify(payrollRepo).findByOrganizationIdAndBranchId("org1", "bA");
@@ -261,7 +261,7 @@ class ControllerBranchIsolationTest {
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
         var invoices = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(403, statusOf(() -> invoices.list("org1", null, null)));
-        var payroll = new PayrollController(payrollRepo, orgContext);
+        var payroll = new PayrollController(payrollRepo, mock(OrganizationMembershipRepository.class), mock(TrainerRepository.class), mock(UserRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(403, statusOf(() -> payroll.list("org1")));
         var equipment = new EquipmentController(equipmentRepo, orgContext);
         assertEquals(403, statusOf(() -> equipment.list("org1")));
@@ -281,10 +281,10 @@ class ControllerBranchIsolationTest {
         // …but payroll/payments/expenses are owner+admin only.
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
-        var payroll = new PayrollController(payrollRepo, orgContext);
+        var payroll = new PayrollController(payrollRepo, mock(OrganizationMembershipRepository.class), mock(TrainerRepository.class), mock(UserRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(403, statusOf(() -> payroll.list("org1")));
-        var expenses = new ExpenseController(expenseRepo, orgContext);
-        assertEquals(403, statusOf(() -> expenses.list("org1")));
+        var expenses = new ExpenseController(expenseRepo, mock(SystemLogRepository.class), orgContext);
+        assertEquals(403, statusOf(() -> expenses.list("org1", null, null, null, null, null)));
     }
 
     @Test
