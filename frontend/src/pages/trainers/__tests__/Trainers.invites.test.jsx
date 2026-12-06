@@ -72,6 +72,12 @@ describe("Trainers invitation links", () => {
     });
   });
 
+  it("requests only trainer invitations from the server", async () => {
+    await renderPage();
+    await waitFor(() => expect(inviteList).toHaveBeenCalledWith(
+      { orgId: "org1" }, { group: "current", role: "trainer" }));
+  });
+
   it("shows invitation status badge on the trainer card", async () => {
     inviteList.mockResolvedValue([inviteRow()]);
     await renderPage();

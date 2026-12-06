@@ -36,7 +36,7 @@ const Trainers = () => {
   const fetchInvitations = useCallback(async () => {
     if (!orgId) { setInvitations([]); return; }
     try {
-      const rows = await memberInviteService.list({ orgId }, { group: "current" });
+      const rows = await memberInviteService.list({ orgId }, { group: "current", role: "trainer" });
       setInvitations(Array.isArray(rows) ? rows : []);
     } catch {
       setInvitations([]);

@@ -24,6 +24,8 @@ public interface MemberRepository extends JpaRepository<Member, String> {
     Page<Member> findByOrganizationId(String organizationId, Pageable pageable);
     Page<Member> findByOrganizationIdAndBranchId(String organizationId, String branchId, Pageable pageable);
 
+    List<Member> findByOrganizationIdAndTrainerId(String organizationId, String trainerId);
+    List<Member> findByOrganizationIdAndBranchIdAndTrainerId(String organizationId, String branchId, String trainerId);
     List<Member> findByOrganizationIdAndStatus(String organizationId, String status);
     List<Member> findByOrganizationIdAndBranchIdAndStatus(String organizationId, String branchId, String status);
 

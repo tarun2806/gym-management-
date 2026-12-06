@@ -9,4 +9,6 @@ import java.util.List;
 public interface TrainerRepository extends JpaRepository<Trainer, String> {
     List<Trainer> findByOrganizationId(String organizationId);
     List<Trainer> findByOrganizationIdAndBranchId(String organizationId, String branchId);
+    List<Trainer> findByUserId(String userId);
+    java.util.Optional<Trainer> findByOrganizationIdAndUserId(String organizationId, String userId);
 }

@@ -681,4 +681,103 @@ class MemberInvitationTest {
         verify(memberRepo).findByIdForUpdate("mem1");
         verify(memberRepo, never()).findById("mem1");
     }
+
+    // ── Role filtering: member vs trainer/staff invitation lists ─────────
+
+    @Test void roleFilterReturnsOnlyMemberInvitations() {
+        login("uid-admin", "org1", "org_admin");
+        var mem = memberInvite("inv-m", "mem1", Instant.now(), false, false);
+        var trainer = accountInvite("trainer");
+        trainer.setId("inv-t"); trainer.setCreatedAt(Instant.now());
+        var staff = accountInvite("staff");
+        staff.setId("inv-s"); staff.setCreatedAt(Instant.now());
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(mem, trainer, staff));
+
+        var rows = controller.list("org1", null, "member");
+        assertEquals(1, rows.size());
+        assertEquals("inv-m", rows.get(0).get("id"));
+        assertEquals("member", rows.get(0).get("invite_role"));
+    }
+
+    @Test void roleFilterReturnsOnlyTrainerInvitations() {
+        login("uid-admin", "org1", "org_admin");
+        var mem = memberInvite("inv-m", "mem1", Instant.now(), false, false);
+        var trainer = accountInvite("trainer");
+        trainer.setId("inv-t"); trainer.setCreatedAt(Instant.now());
+        var staff = accountInvite("staff");
+        staff.setId("inv-s"); staff.setCreatedAt(Instant.now());
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(mem, trainer, staff));
+
+        var rows = controller.list("org1", null, "trainer");
+        assertEquals(1, rows.size());
+        assertEquals("inv-t", rows.get(0).get("id"));
+        assertEquals("trainer", rows.get(0).get("invite_role"));
+    }
+
+    @Test void roleFilterAppliesBeforeGroupingSoHistoryKeepsItsType() {
+        login("uid-admin", "org1", "org_admin");
+        Instant t0 = Instant.now().minus(2, ChronoUnit.DAYS);
+        Instant t1 = Instant.now().minus(1, ChronoUnit.DAYS);
+        var memOld = memberInvite("inv-m-old", "mem1", t0, true, false);
+        var memNew = memberInvite("inv-m-new", "mem1", t1, false, false);
+        var trOld = accountInvite("trainer");
+        trOld.setId("inv-t-old"); trOld.setCreatedAt(t0); trOld.setRevokedAt(t0);
+        trOld.setTrainerId("tr1");
+        var trNew = accountInvite("trainer");
+        trNew.setId("inv-t-new"); trNew.setCreatedAt(t1);
+        trNew.setTrainerId("tr1");
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(memNew, trNew, trOld, memOld));
+
+        var memberRows = controller.list("org1", "current", "member");
+        assertEquals(1, memberRows.size());
+        assertEquals("inv-m-new", memberRows.get(0).get("id"));
+        @SuppressWarnings("unchecked")
+        var hist = (List<Map<String, Object>>) memberRows.get(0).get("history");
+        assertEquals(1, hist.size());
+        assertEquals("inv-m-old", hist.get(0).get("id"));
+        assertEquals("member", hist.get(0).get("invite_role"));
+
+        var trainerRows = controller.list("org1", "current", "trainer");
+        assertEquals(1, trainerRows.size());
+        assertEquals("inv-t-new", trainerRows.get(0).get("id"));
+        assertEquals("trainer", trainerRows.get(0).get("invite_role"));
+    }
+
+    @Test void roleFilterAcceptsCommaSeparatedRoleList() {
+        login("uid-admin", "org1", "org_admin");
+        var mem = memberInvite("inv-m", "mem1", Instant.now(), false, false);
+        var trainer = accountInvite("trainer");
+        trainer.setId("inv-t"); trainer.setCreatedAt(Instant.now());
+        var staff = accountInvite("staff");
+        staff.setId("inv-s"); staff.setCreatedAt(Instant.now());
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(mem, trainer, staff));
+
+        var rows = controller.list("org1", null, "staff,trainer");
+        assertEquals(2, rows.size());
+        assertTrue(rows.stream().noneMatch(r -> "member".equals(r.get("invite_role"))));
+    }
+
+    @Test void roleFilterRejectsUnknownRole() {
+        login("uid-admin", "org1", "org_admin");
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> controller.list("org1", null, "superuser"));
+        assertEquals(400, ex.getStatusCode().value());
+    }
+
+    @Test void roleFilterIsCaseInsensitiveAndOrgScoped() {
+        login("uid-admin", "org1", "org_admin");
+        var mem = memberInvite("inv-m", "mem1", Instant.now(), false, false);
+        when(inviteRepo.findByOrganizationIdOrderByCreatedAtDesc("org1"))
+                .thenReturn(List.of(mem));
+        // repo is queried strictly by orgId — a second org's rows can never
+        // enter this result set regardless of the role filter.
+        var rows = controller.list("org1", null, "MEMBER");
+        assertEquals(1, rows.size());
+        verify(inviteRepo).findByOrganizationIdOrderByCreatedAtDesc("org1");
+        verify(inviteRepo, never()).findByOrganizationIdOrderByCreatedAtDesc("org2");
+    }
 }

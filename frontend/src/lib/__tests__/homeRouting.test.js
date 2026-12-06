@@ -40,6 +40,12 @@ describe("resolveHomeTarget", () => {
     expect(resolveHomeTarget({ user: stale, memberships: [], orgId: null })).toBe("platform");
   });
 
+  it("routes a trainer membership to the management dashboard target", () => {
+    const memberships = [{ org_id: "org-1", role: "trainer" }];
+    const trainer = { platformAdmin: false, role: "trainer", profileError: false };
+    expect(resolveHomeTarget({ user: trainer, memberships, orgId: "org-1" })).toBe("dashboard");
+  });
+
   it("platform admin with a real org_owner membership routes to the dashboard", () => {
     const memberships = [{ org_id: "org-1", role: "org_owner" }];
     expect(resolveHomeTarget({ user: admin, memberships, orgId: "org-1" })).toBe("dashboard");

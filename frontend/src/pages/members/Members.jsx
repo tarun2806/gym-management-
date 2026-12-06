@@ -60,7 +60,7 @@ const Members = () => {
   const fetchInvitations = async () => {
     try {
       setInvitationsLoading(true);
-      setInvitations(await memberInviteService.list({ orgId }, { group: "current" }));
+      setInvitations(await memberInviteService.list({ orgId }, { group: "current", role: "member" }));
     } catch (error) {
       console.error("Error fetching invitations:", error);
     } finally {

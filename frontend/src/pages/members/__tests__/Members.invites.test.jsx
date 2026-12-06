@@ -119,9 +119,9 @@ beforeEach(() => {
 });
 
 describe("Members — invitation table", () => {
-  it("requests the grouped current-invitations view", async () => {
+  it("requests only member invitations from the server", async () => {
     await renderPage();
-    expect(inviteList).toHaveBeenCalledWith({ orgId: "org1" }, { group: "current" });
+    expect(inviteList).toHaveBeenCalledWith({ orgId: "org1" }, { group: "current", role: "member" });
   });
 
   it("shows one pending row per member with the full pending action set", async () => {

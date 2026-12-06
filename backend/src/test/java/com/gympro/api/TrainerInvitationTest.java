@@ -40,6 +40,8 @@ class TrainerInvitationTest {
     private TrainerRepository trainerRepo;
     private com.gympro.api.mail.EmailService emailService;
     private InviteTokenCipher cipher;
+    private UserRepository userRepo;
+    private OrganizationRepository orgRepo;
     private MemberInvitationController controller;
 
     @BeforeEach
@@ -51,8 +53,8 @@ class TrainerInvitationTest {
         trainerRepo = mock(TrainerRepository.class);
         emailService = mock(com.gympro.api.mail.EmailService.class);
         cipher = new InviteTokenCipher("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
-        var userRepo = mock(UserRepository.class);
-        var orgRepo = mock(OrganizationRepository.class);
+        userRepo = mock(UserRepository.class);
+        orgRepo = mock(OrganizationRepository.class);
         controller = new MemberInvitationController(inviteRepo, memberRepo, memberShipRepo,
                 logRepo, trainerRepo,
                 new OrgContextService(memberShipRepo, mock(BranchRepository.class), orgRepo,
@@ -278,5 +280,104 @@ class TrainerInvitationTest {
         verify(inviteRepo).save(cap.capture());
         assertNull(cap.getValue().getTrainerId());
         assertEquals("mem1", cap.getValue().getMemberId());
+    }
+
+    // ── Redemption: trainer profile linkage ────────────────────────────────
+
+    private static final String INVITE_TOKEN = "gympro_mem_tok";
+
+    private void stubRedeemAccount(String uid, String email) {
+        var u = new com.gympro.api.model.User();
+        u.setId(uid); u.setEmail(email); u.setEmailVerified(true);
+        when(userRepo.findById(uid)).thenReturn(Optional.of(u));
+        when(inviteRepo.findByTokenHash(PlatformAdminController.sha256(INVITE_TOKEN)))
+                .thenReturn(Optional.of(trainerInvite("pending")));
+        when(inviteRepo.redeem(eq("inv-t1"), eq(uid), any())).thenReturn(1);
+        when(memberShipRepo.findById(uid + ":org1")).thenReturn(Optional.empty());
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test void redeemTrainerInviteLinksTrainerProfileToUser() {
+        login("uid-t", null, "member");
+        stubRedeemAccount("uid-t", "coach@x.com");
+        var t = trainer("org1");
+        when(trainerRepo.findById("tr1")).thenReturn(Optional.of(t));
+
+        var res = controller.redeem(Map.of("token", INVITE_TOKEN));
+
+        assertEquals("trainer", res.get("role"));
+        assertEquals("org1", res.get("organization_id"));
+        assertEquals("uid-t", t.getUserId());
+        verify(trainerRepo).save(t);
+        verify(memberShipRepo).save(argThat(om ->
+                "trainer".equals(om.getRole()) && "active".equals(om.getStatus())));
+    }
+
+    @Test void redeemTrainerInviteLinksByEmailWhenTrainerIdAbsent() {
+        login("uid-t", null, "member");
+        stubRedeemAccount("uid-t", "coach@x.com");
+        var inv = trainerInvite("pending");
+        inv.setTrainerId(null);
+        when(inviteRepo.findByTokenHash(PlatformAdminController.sha256(INVITE_TOKEN)))
+                .thenReturn(Optional.of(inv));
+        var t = trainer("org1");
+        when(trainerRepo.findByOrganizationId("org1")).thenReturn(List.of(t));
+
+        var res = controller.redeem(Map.of("token", INVITE_TOKEN));
+
+        assertEquals("trainer", res.get("role"));
+        assertEquals("uid-t", t.getUserId());
+        verify(trainerRepo).save(t);
+    }
+
+    @Test void redeemTrainerInviteRejectsProfileOwnedByAnotherAccount() {
+        login("uid-t", null, "member");
+        stubRedeemAccount("uid-t", "coach@x.com");
+        var t = trainer("org1");
+        t.setUserId("uid-other");
+        when(trainerRepo.findById("tr1")).thenReturn(Optional.of(t));
+
+        var ex = assertThrows(ResponseStatusException.class,
+                () -> controller.redeem(Map.of("token", INVITE_TOKEN)));
+        assertEquals(409, ex.getStatusCode().value());
+        verify(trainerRepo, never()).save(any());
+    }
+
+    @Test void redeemTrainerInviteWithoutMatchingProfileStillGrantsRole() {
+        login("uid-t", null, "member");
+        stubRedeemAccount("uid-t", "coach@x.com");
+        when(trainerRepo.findById("tr1")).thenReturn(Optional.empty());
+        when(trainerRepo.findByOrganizationId("org1")).thenReturn(List.of());
+
+        var res = controller.redeem(Map.of("token", INVITE_TOKEN));
+
+        assertEquals("trainer", res.get("role"));
+        verify(trainerRepo, never()).save(any());
+    }
+
+    @Test void memberInviteRedeemNeverTouchesTrainerProfiles() {
+        login("uid-m", null, "member");
+        var u = new com.gympro.api.model.User();
+        u.setId("uid-m"); u.setEmail("mem@x.com"); u.setEmailVerified(true);
+        when(userRepo.findById("uid-m")).thenReturn(Optional.of(u));
+        var inv = new MemberInvitation();
+        inv.setId("inv-m1"); inv.setTokenHash(PlatformAdminController.sha256(INVITE_TOKEN));
+        inv.setOrganizationId("org1"); inv.setMemberId("mem1"); inv.setInviteRole("member");
+        inv.setInviteEmail("mem@x.com"); inv.setInvitedBy("owner1");
+        inv.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
+        when(inviteRepo.findByTokenHash(PlatformAdminController.sha256(INVITE_TOKEN)))
+                .thenReturn(Optional.of(inv));
+        when(inviteRepo.redeem(eq("inv-m1"), eq("uid-m"), any())).thenReturn(1);
+        var m = new com.gympro.api.model.Member();
+        m.setId("mem1"); m.setOrganizationId("org1"); m.setUserId(null);
+        when(memberRepo.findById("mem1")).thenReturn(Optional.of(m));
+        when(memberShipRepo.findById("uid-m:org1")).thenReturn(Optional.empty());
+        when(memberShipRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        var res = controller.redeem(Map.of("token", INVITE_TOKEN));
+
+        assertEquals("member", res.get("role"));
+        verify(trainerRepo, never()).findById(anyString());
+        verify(trainerRepo, never()).save(any());
     }
 }

@@ -81,14 +81,48 @@ public class MemberInvitationController {
      */
     @GetMapping("/member-invitations")
     public List<Map<String, Object>> list(@RequestHeader("X-Org-Id") String orgId,
-                                          @RequestParam(required = false) String group) {
+                                          @RequestParam(required = false) String group,
+                                          @RequestParam(required = false) String role) {
         orgContext.requireRole(orgId, "org_owner", "org_admin", "branch_manager", "staff");
         Instant now = Instant.now();
         List<MemberInvitation> rows = inviteRepo.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+        Set<String> roles = parseRoleFilter(role);
+        if (roles != null) {
+            rows = rows.stream()
+                    .filter(i -> roles.contains(i.getInviteRole() != null ? i.getInviteRole() : "member"))
+                    .toList();
+        }
         if (!"current".equalsIgnoreCase(group)) {
             return rows.stream().map(i -> inviteRow(i, now)).toList();
         }
         return currentInvitations(rows, now);
+    }
+
+    /** Unfiltered list — every invitation attempt in the org (audit view). */
+    public List<Map<String, Object>> list(String orgId, String group) {
+        return list(orgId, group, null);
+    }
+
+    /**
+     * Optional recipient-type filter: a single role or comma-separated list
+     * (e.g. {@code role=member} or {@code role=staff,branch_manager}). Unknown
+     * roles are rejected so a typo can never silently return an empty list.
+     * Filtering happens server-side before grouping, so member and trainer
+     * invitation queries can never leak into each other.
+     */
+    private static Set<String> parseRoleFilter(String role) {
+        if (role == null || role.isBlank()) return null;
+        Set<String> roles = new LinkedHashSet<>();
+        for (String part : role.split(",")) {
+            String r = part.trim().toLowerCase(Locale.ROOT);
+            if (r.isEmpty()) continue;
+            if (!INVITABLE_ROLES.contains(r)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "role must be one of " + INVITABLE_ROLES);
+            }
+            roles.add(r);
+        }
+        return roles.isEmpty() ? null : roles;
     }
 
     /** Metadata-only row shared by flat and grouped list responses. */
@@ -325,6 +359,49 @@ public class MemberInvitationController {
                 "expires_at", inv.getExpiresAt().toString());
     }
 
+    /**
+     * Bind the redeemed trainer invitation to its trainer profile so the
+     * account resolves to a real trainer identity (portal, clients, plans).
+     * Resolution order: explicit trainer_id on the invite, then an unlinked
+     * trainer row in the same org whose email matches the invite email.
+     * A profile already owned by a different account is a hard conflict —
+     * redemption must never silently reassign someone else's trainer record.
+     * Missing/unmatched profiles do not fail redemption: the org membership
+     * role still stands and staff can link the profile manually.
+     */
+    private void linkTrainerProfile(MemberInvitation inv, String uid) {
+        if (!"trainer".equals(inv.getInviteRole())) return;
+        Trainer t = null;
+        if (inv.getTrainerId() != null && !inv.getTrainerId().isBlank()) {
+            t = trainerRepo.findById(inv.getTrainerId().trim())
+                    .filter(x -> x.getOrganizationId().equals(inv.getOrganizationId()))
+                    .orElse(null);
+        }
+        if (t == null && inv.getInviteEmail() != null && !inv.getInviteEmail().isBlank()) {
+            String email = inv.getInviteEmail().trim();
+            t = trainerRepo.findByOrganizationId(inv.getOrganizationId()).stream()
+                    .filter(x -> x.getUserId() == null)
+                    .filter(x -> x.getEmail() != null
+                            && x.getEmail().trim().equalsIgnoreCase(email))
+                    .findFirst().orElse(null);
+        }
+        if (t == null) {
+            audit(inv.getOrganizationId(), "member.invite_redeemed",
+                    "uid=" + uid + " role=trainer trainer_profile=unmatched");
+            return;
+        }
+        if (t.getUserId() != null && !t.getUserId().equals(uid)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This trainer profile is already linked to another account");
+        }
+        if (t.getUserId() == null) {
+            t.setUserId(uid);
+            trainerRepo.save(t);
+            audit(inv.getOrganizationId(), "trainer.profile_linked",
+                    "trainer=" + t.getId() + " uid=" + uid);
+        }
+    }
+
     private boolean sendInviteEmail(MemberInvitation inv, String raw, Member m) {
         if ("member".equals(inv.getInviteRole()) && m != null) {
             return emailService.sendMemberInvite(inv.getInviteEmail(), m.getName(), raw, inv.getId());
@@ -430,6 +507,7 @@ public class MemberInvitationController {
             om.setStatus("active");
             if (om.getBranchId() == null) om.setBranchId(inv.getBranchId());
             membershipRepo.save(om);
+            linkTrainerProfile(inv, p.uid());
             audit(inv.getOrganizationId(), "member.invite_redeemed",
                     "uid=" + p.uid() + " role=" + om.getRole());
             return Map.of("organization_id", inv.getOrganizationId(),

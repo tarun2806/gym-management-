@@ -175,8 +175,11 @@ const equipmentService = {
 };
 const memberInviteService = {
   list: (scope, params) => {
-    const q = params?.group ? `?group=${encodeURIComponent(params.group)}` : "";
-    return api(`/api/member-invitations${q}`, { scope: toScope(scope) });
+    const q = new URLSearchParams();
+    if (params?.group) q.set("group", params.group);
+    if (params?.role) q.set("role", params.role);
+    const qs = q.toString();
+    return api(`/api/member-invitations${qs ? `?${qs}` : ""}`, { scope: toScope(scope) });
   },
   create: (scope, memberId) => api("/api/member-invitations", {
     method: "POST",
@@ -305,6 +308,14 @@ const memberPortalService = {
   bookClass: (classId) => api(`/api/me/class-bookings/${classId}/book`, { method: "POST" }),
   cancelBooking: (bookingId) => api(`/api/me/class-bookings/${bookingId}/cancel`, { method: "POST" })
 };
+const trainerPortalService = {
+  profile: (scope) => api("/api/me/trainer", { scope: toScope(scope) }),
+  claim: (scope) => api("/api/me/trainer/claim", { method: "POST", scope: toScope(scope) }),
+  clients: (scope) => api("/api/me/trainer/clients", { scope: toScope(scope) }),
+  plans: (scope) => api("/api/me/trainer/plans", { scope: toScope(scope) }),
+  sessions: (scope) => api("/api/me/trainer/sessions", { scope: toScope(scope) }),
+  classes: (scope) => api("/api/me/trainer/classes", { scope: toScope(scope) })
+};
 export {
   PAYMENT_PAGE_SIZE,
   attendanceService,
@@ -318,5 +329,6 @@ export {
   planTemplateService,
   platformService,
   subscriptionService,
+  trainerPortalService,
   trainerService
 };

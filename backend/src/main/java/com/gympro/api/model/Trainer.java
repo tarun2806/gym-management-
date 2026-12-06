@@ -38,6 +38,10 @@ public class Trainer {
     @Column(name = "hourly_rate")
     private BigDecimal hourlyRate;
 
+    /** Firebase UID of the linked staff account — set on trainer-invite redeem. */
+    @Column(name = "user_id", length = 36)
+    private String userId;
+
     @Column(name = "created_at")
     private Instant createdAt;
 }
