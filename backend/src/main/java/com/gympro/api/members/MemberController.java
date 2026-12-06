@@ -143,6 +143,36 @@ public class MemberController {
                 : memberRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
     }
 
+    /**
+     * Lightweight member lookup for pickers (invoice billing, etc.). Matches
+     * name/phone/email case-insensitively within the caller's org+branch
+     * scope and returns only display fields — never internal-only data.
+     */
+    @GetMapping("/lookup")
+    public List<Map<String, Object>> lookup(@RequestHeader("X-Org-Id") String orgId,
+                                            @RequestParam(required = false) String q) {
+        OrganizationMembership m = orgContext.requireOps(orgId);
+        String branch = orgContext.readBranchScope(m);
+        String needle = q == null ? "" : q.trim().toLowerCase();
+        List<Member> all = branch != null
+                ? memberRepository.findByOrganizationIdAndBranchIdOrderByCreatedAtDesc(orgId, branch)
+                : memberRepository.findByOrganizationIdOrderByCreatedAtDesc(orgId);
+        return all.stream()
+                .filter(x -> needle.isEmpty()
+                        || (x.getName() != null && x.getName().toLowerCase().contains(needle))
+                        || (x.getPhone() != null && x.getPhone().contains(needle))
+                        || (x.getEmail() != null && x.getEmail().toLowerCase().contains(needle)))
+                .limit(20)
+                .map(x -> Map.<String, Object>of(
+                        "id", x.getId(),
+                        "name", x.getName() != null ? x.getName() : "",
+                        "phone", x.getPhone() != null ? x.getPhone() : "",
+                        "email", x.getEmail() != null ? x.getEmail() : "",
+                        "plan_name", x.getPlanName() != null ? x.getPlanName() : "",
+                        "account_status", x.getAccountStatus() != null ? x.getAccountStatus() : "ACTIVE"))
+                .toList();
+    }
+
     @GetMapping("/active")
     public List<Member> active(@RequestHeader("X-Org-Id") String orgId) {
         OrganizationMembership m = orgContext.requireOps(orgId);

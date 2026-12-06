@@ -50,6 +50,19 @@ public class Invoice {
     private BigDecimal total;
     private String notes;
 
+    @Column(name = "discount_amount")
+    private BigDecimal discountAmount;
+
+    /** Set only when an unpaid invoice is cancelled — paid invoices are never cancelled here. */
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancelled_by", length = 36)
+    private String cancelledBy;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
     @Column(name = "created_at")
     private Instant createdAt;
 }

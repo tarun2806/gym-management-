@@ -94,9 +94,9 @@ class ControllerBranchIsolationTest {
     @Test
     void invoiceListOrgWide() {
         login("org1", null, "org_admin");
-        var c = new InvoiceController(invoiceRepo, memberRepo, orgContext);
+        var c = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         when(invoiceRepo.findByOrganizationId("org1")).thenReturn(List.of());
-        c.list("org1");
+        c.list("org1", null, null);
         verify(invoiceRepo).findByOrganizationId("org1");
         verify(invoiceRepo, never()).findByOrganizationIdAndBranchId(any(), any());
     }
@@ -259,8 +259,8 @@ class ControllerBranchIsolationTest {
         assertEquals(403, statusOf(() -> members.list("org1", null, null)));
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
-        var invoices = new InvoiceController(invoiceRepo, memberRepo, orgContext);
-        assertEquals(403, statusOf(() -> invoices.list("org1")));
+        var invoices = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
+        assertEquals(403, statusOf(() -> invoices.list("org1", null, null)));
         var payroll = new PayrollController(payrollRepo, orgContext);
         assertEquals(403, statusOf(() -> payroll.list("org1")));
         var equipment = new EquipmentController(equipmentRepo, orgContext);
@@ -275,9 +275,9 @@ class ControllerBranchIsolationTest {
     void staffReadsOpsDataButNotFinances() {
         login("org1", null, "staff");
         // Staff keep operational reads (invoices, members, attendance)…
-        var invoices = new InvoiceController(invoiceRepo, memberRepo, orgContext);
+        var invoices = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         when(invoiceRepo.findByOrganizationId("org1")).thenReturn(List.of());
-        assertDoesNotThrow(() -> invoices.list("org1"));
+        assertDoesNotThrow(() -> invoices.list("org1", null, null));
         // …but payroll/payments/expenses are owner+admin only.
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));

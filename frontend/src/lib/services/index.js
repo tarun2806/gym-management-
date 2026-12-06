@@ -38,6 +38,7 @@ const memberService = {
     await api(`/api/members/${id}`, { method: "DELETE", scope: toScope(scope) });
     invalidateAll("members");
   },
+  lookup: (scope, q) => api(`/api/members/lookup?q=${encodeURIComponent(q)}`, { scope: toScope(scope) }),
   subscribe: (scope, id, data) => api(`/api/members/${id}/subscription`, {
     method: "POST", scope: toScope(scope), body: data
   }),

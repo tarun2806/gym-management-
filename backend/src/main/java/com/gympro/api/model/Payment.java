@@ -76,6 +76,10 @@ public class Payment {
     @Column(name = "member_subscription_id", length = 36)
     private String memberSubscriptionId;
 
+    /** Set when this payment settles an invoice — never carries plan_id, so it cannot activate a membership. */
+    @Column(name = "invoice_id", length = 36)
+    private String invoiceId;
+
     /** True for owner-confirmed pre-GymPro payments — excluded from current-period revenue. */
     @Column(name = "is_historical", nullable = false)
     private boolean historical = false;

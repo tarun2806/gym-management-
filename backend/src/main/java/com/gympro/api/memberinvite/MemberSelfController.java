@@ -158,7 +158,8 @@ public class MemberSelfController {
         Payment p = lifecycle.recordPurchase(m.getOrganizationId(), null, m, plan,
                 method,
                 body.get("transaction_ref") != null ? body.get("transaction_ref").toString() : null,
-                null, false, null);
+                body.get("idempotency_key") != null ? body.get("idempotency_key").toString() : null,
+                false, null);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("payment_id", p.getId());
         out.put("status", p.getStatus());
@@ -204,7 +205,33 @@ public class MemberSelfController {
     @GetMapping("/invoices")
     public List<Map<String, Object>> invoices() {
         Member m = myMember();
-        return invoiceRepo.findByMemberId(m.getId()).stream().map(this::invoiceView).toList();
+        return invoiceRepo.findByMemberId(m.getId()).stream()
+                .map(inv -> {
+                    Map<String, Object> v = invoiceView(inv);
+                    // Status is derived from verified ledger payments, not the
+                    // stored label — members always see the true balance state.
+                    java.math.BigDecimal paid = paymentRepo.findByInvoiceId(inv.getId()).stream()
+                            .filter(p -> "completed".equals(p.getStatus()))
+                            .map(p -> p.getAmount() != null ? p.getAmount() : java.math.BigDecimal.ZERO)
+                            .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+                    java.math.BigDecimal total = inv.getTotal() != null ? inv.getTotal() : inv.getAmount();
+                    String stored = inv.getStatus() == null ? "draft" : inv.getStatus();
+                    String derived = switch (stored) {
+                        case "voided" -> "cancelled";
+                        case "cancelled", "draft" -> stored;
+                        default -> {
+                            if (total != null && paid.compareTo(total) >= 0) yield "paid";
+                            if (paid.signum() > 0) yield "partially_paid";
+                            if (inv.getDueDate() != null && inv.getDueDate().isBefore(LocalDate.now())) yield "overdue";
+                            yield "unpaid";
+                        }
+                    };
+                    v.put("status", derived);
+                    v.put("amount_paid", paid);
+                    v.put("outstanding", total != null ? total.subtract(paid).max(java.math.BigDecimal.ZERO) : java.math.BigDecimal.ZERO);
+                    v.put("total", total);
+                    return v;
+                }).toList();
     }
 
     @GetMapping("/workout-plans")

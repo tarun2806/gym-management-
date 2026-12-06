@@ -100,7 +100,7 @@ class CrossTenantReferenceTest {
     void invoiceRejectsForeignOrgMember() {
         login("org1", "staff");
         when(memberRepo.findById("mem-foreign")).thenReturn(Optional.of(orgMember("org2")));
-        var c = new InvoiceController(invoiceRepo, memberRepo, orgContext);
+        var c = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(400, statusOf(() -> c.create("org1",
                 Map.of("member_id", "mem-foreign", "amount", "100"))));
         verify(invoiceRepo, never()).save(any());
@@ -110,7 +110,7 @@ class CrossTenantReferenceTest {
     void invoiceRejectsUnknownMember() {
         login("org1", "staff");
         when(memberRepo.findById("mem-none")).thenReturn(Optional.empty());
-        var c = new InvoiceController(invoiceRepo, memberRepo, orgContext);
+        var c = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(400, statusOf(() -> c.create("org1",
                 Map.of("member_id", "mem-none", "amount", "100"))));
         verify(invoiceRepo, never()).save(any());
@@ -122,9 +122,10 @@ class CrossTenantReferenceTest {
         when(memberRepo.findById("mem-1")).thenReturn(Optional.of(orgMember("org1")));
         when(invoiceRepo.findByOrganizationIdAndInvoiceNumber(eq("org1"), any())).thenReturn(Optional.empty());
         when(invoiceRepo.save(any())).thenAnswer(i -> i.getArgument(0));
-        var c = new InvoiceController(invoiceRepo, memberRepo, orgContext);
+        var c = new InvoiceController(invoiceRepo, memberRepo, mock(PaymentRepository.class), mock(SystemLogRepository.class), orgContext);
         assertEquals(200, statusOf(() -> c.create("org1",
-                Map.of("member_id", "mem-1", "amount", "100"))));
+                Map.of("member_id", "mem-1", "amount", "100",
+                        "items", List.of(Map.of("description", "Fee", "quantity", 1, "unit_price", 100))))));
     }
 
     // ── PlanController ─────────────────────────────────────────────────────

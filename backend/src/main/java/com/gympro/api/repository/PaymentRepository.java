@@ -19,6 +19,9 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     Optional<Payment> findByRazorpayPaymentId(String razorpayPaymentId);
     Optional<Payment> findByOrganizationIdAndIdempotencyKey(String organizationId, String idempotencyKey);
 
+    /** All ledger rows settling a given invoice (any status). */
+    List<Payment> findByInvoiceId(String invoiceId);
+
     /** Completed-payment revenue since an instant, optionally branch-scoped. */
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.organizationId = :orgId "
             + "AND p.status = 'completed' AND p.createdAt >= :from "
