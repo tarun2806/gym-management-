@@ -164,6 +164,17 @@ describe("MemberPortal error classification", () => {
     await waitFor(() => expect(memberPortalService.purchase).toHaveBeenCalledWith(
       expect.objectContaining({ plan_id: "p9", payment_method: "cash" })
     ));
+    // A failed attempt keeps its idempotency key so the retry collapses
+    // server-side into the same pending payment.
+    memberPortalService.purchase.mockRejectedValueOnce(new Error("network"));
+    fireEvent.click(screen.getByRole("button", { name: /pay at front desk/i }));
+    await waitFor(() => expect(memberPortalService.purchase).toHaveBeenCalledTimes(2));
+    const failedKey = memberPortalService.purchase.mock.calls[1][0].idempotency_key;
+    expect(failedKey).toBeTruthy();
+    memberPortalService.purchase.mockResolvedValueOnce({ payment_id: "pay2", status: "pending", amount: 1499 });
+    fireEvent.click(screen.getByRole("button", { name: /pay at front desk/i }));
+    await waitFor(() => expect(memberPortalService.purchase).toHaveBeenCalledTimes(3));
+    expect(memberPortalService.purchase.mock.calls[2][0].idempotency_key).toBe(failedKey);
     await waitFor(() => expect(screen.getByText(/payment request recorded/i)).toBeInTheDocument());
   });
 });

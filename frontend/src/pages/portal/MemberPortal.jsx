@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { memberPortalService, planService } from "../../lib/services";
@@ -67,6 +67,9 @@ export default function MemberPortal() {
   const [payMethod, setPayMethod] = useState("upi");
   const [bookingBusy, setBookingBusy] = useState(null);
   const [bookingMsg, setBookingMsg] = useState(null);
+  // One idempotency key per plan, reused across retries of the same purchase
+  // intent so the server collapses accidental duplicates; cleared on success.
+  const purchaseKeys = useRef({});
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -148,10 +151,16 @@ export default function MemberPortal() {
   const suspended = membership?.account_status === "SUSPENDED";
 
   const buyPlan = async (planId) => {
+    if (!purchaseKeys.current[planId]) purchaseKeys.current[planId] = crypto.randomUUID();
     setBuying(planId);
     setBookingMsg(null);
     try {
-      const res = await memberPortalService.purchase({ plan_id: planId, payment_method: payMethod });
+      const res = await memberPortalService.purchase({
+        plan_id: planId,
+        payment_method: payMethod,
+        idempotency_key: purchaseKeys.current[planId]
+      });
+      delete purchaseKeys.current[planId];
       setBookingMsg({ ok: true, text: `Payment request recorded (${res.amount != null ? `₹${res.amount}` : ""}). Complete payment at the front desk — your membership activates once the gym verifies it.` });
       const pay = await memberPortalService.payments(0);
       setPayments(pay);

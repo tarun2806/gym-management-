@@ -31,4 +31,15 @@ public interface PaymentRepository extends JpaRepository<Payment, String> {
     @Query("SELECT COUNT(p) FROM Payment p WHERE p.organizationId = :orgId AND p.status = 'pending' "
             + "AND (:branch IS NULL OR p.branchId = :branch)")
     long countPending(@Param("orgId") String orgId, @Param("branch") String branch);
+
+    /**
+     * Latest pending membership payment for a member+plan — used to collapse
+     * accidental duplicate purchase submissions into the original record.
+     */
+    @Query("SELECT p FROM Payment p WHERE p.organizationId = :orgId AND p.memberId = :memberId "
+            + "AND p.planId = :planId AND p.status = 'pending' "
+            + "ORDER BY p.createdAt DESC")
+    List<Payment> findPendingForMemberPlan(@Param("orgId") String orgId,
+                                           @Param("memberId") String memberId,
+                                           @Param("planId") String planId);
 }

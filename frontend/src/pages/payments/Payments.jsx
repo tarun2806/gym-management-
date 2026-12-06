@@ -99,6 +99,21 @@ const Payments = () => {
       alert(`Failed to verify payment: ${err.message}`);
     }
   };
+  const handleCancel = async (p) => {
+    if (!window.confirm(`Cancel this pending payment of ₹${Number(p.amount || 0).toLocaleString("en-IN")}? The record is kept for audit but can never be verified.`)) return;
+    const reason = window.prompt("Cancellation reason (required):", "");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      alert("A cancellation reason is required.");
+      return;
+    }
+    try {
+      await paymentService.cancel({ orgId }, p.id, reason.trim());
+      fetchPayments();
+    } catch (err) {
+      alert(`Failed to cancel payment: ${err.message}`);
+    }
+  };
   const filteredPayments = payments.filter(
     (p) => (p.member?.name ?? "").toLowerCase().includes(searchTerm.toLowerCase()) || (p.type || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -197,16 +212,22 @@ const Payments = () => {
                     <span className="text-sm font-bold text-slate-900">₹{Number(p.amount || 0).toLocaleString("en-IN")}</span>
                   </td>
                   <td className="px-8 py-6 text-center">
-                    <span className={`px-4 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${p.status === "completed" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : "bg-amber-50 text-amber-600 border-amber-100"}`}>
+                    <span className={`px-4 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border ${p.status === "completed" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : p.status === "cancelled" ? "bg-slate-100 text-slate-500 border-slate-200" : "bg-amber-50 text-amber-600 border-amber-100"}`}>
                       {p.status}
                     </span>
                   </td>
                   <td className="px-8 py-6 text-right">
                     <div className="flex items-center justify-end gap-2 group-hover:gap-3 transition-all">
-                      {p.status === "pending" && <button
-                        onClick={() => handleVerify(p)}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white hover:bg-emerald-700"
-                      >Verify</button>}
+                      {p.status === "pending" && <>
+                        <button
+                          onClick={() => handleVerify(p)}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white hover:bg-emerald-700"
+                        >Verify</button>
+                        <button
+                          onClick={() => handleCancel(p)}
+                          className="rounded-lg bg-rose-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-rose-600 border border-rose-100 hover:bg-rose-100"
+                        >Cancel</button>
+                      </>}
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                         {p.created_at ? new Date(p.created_at).toLocaleDateString("en-IN") : "\u2014"}
                       </span>

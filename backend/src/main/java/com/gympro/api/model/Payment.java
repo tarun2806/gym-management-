@@ -84,6 +84,16 @@ public class Payment {
     @Column(name = "paid_at")
     private java.time.LocalDateTime paidAt;
 
+    /** Set only when a PENDING payment is cancelled — completed payments are never cancelled here. */
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancelled_by", length = 36)
+    private String cancelledBy;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
     @Column(name = "created_at")
     private Instant createdAt;
 }

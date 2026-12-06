@@ -93,15 +93,16 @@ public class MemberLifecycleController {
         boolean activateNow = "cash".equals(method);
 
         // Idempotent replay: same key returns the recorded payment untouched.
-        if (idem != null && !idem.isBlank()) {
-            var prior = paymentRepository.findByOrganizationIdAndIdempotencyKey(orgId, idem);
+        String idemKey = (idem != null && !idem.isBlank()) ? idem : str(body, "idempotency_key");
+        if (idemKey != null) {
+            var prior = paymentRepository.findByOrganizationIdAndIdempotencyKey(orgId, idemKey);
             if (prior.isPresent()) {
                 return result(prior.get(), null);
             }
         }
 
         Payment p = lifecycle.recordPurchase(orgId, actor.getUserId(), member, plan,
-                method, str(body, "transaction_ref"), idem, activateNow, startFrom);
+                method, str(body, "transaction_ref"), idemKey, activateNow, startFrom);
         audit(orgId, "MEMBERSHIP_PAYMENT_RECORDED",
                 "member=" + member.getId() + " plan=" + plan.getId()
                         + " method=" + method + " status=" + p.getStatus());
@@ -281,8 +282,14 @@ public class MemberLifecycleController {
         Payment p = paymentRepository.findById(id)
                 .filter(x -> orgId.equals(x.getOrganizationId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!"pending".equals(p.getStatus())) {
+        if ("completed".equals(p.getStatus())) {
             return Map.of("payment", p, "already_verified", true);
+        }
+        // Only a live pending payment can be verified — cancelled, failed or
+        // refunded records must never activate a membership.
+        if (!"pending".equals(p.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "payment_not_pending: status=" + p.getStatus());
         }
         Instant now = Instant.now();
         p.setStatus("completed");
@@ -312,6 +319,42 @@ public class MemberLifecycleController {
         return result(p, sub);
     }
 
+    /**
+     * Cancels a PENDING payment only — e.g. an accidental duplicate purchase
+     * request. A reason is mandatory and the action is audit-logged. The
+     * original record is preserved with status {@code cancelled}; completed
+     * payments are never cancellable here (refunds are a separate workflow).
+     * A cancelled payment can never be verified or activate a membership.
+     */
+    @PostMapping("/payments/{id}/cancel")
+    @Transactional
+    public Map<String, Object> cancelPayment(@RequestHeader("X-Org-Id") String orgId,
+                                             @PathVariable String id,
+                                             @RequestBody Map<String, Object> body) {
+        OrganizationMembership actor = orgContext.requireFinance(orgId);
+        Payment p = paymentRepository.findById(id)
+                .filter(x -> orgId.equals(x.getOrganizationId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!"pending".equals(p.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "only_pending_payments_can_be_cancelled: status=" + p.getStatus());
+        }
+        String reason = body != null ? str(body, "reason") : null;
+        if (reason == null || reason.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "cancellation reason is required");
+        }
+        Instant now = Instant.now();
+        p.setStatus("cancelled");
+        p.setCancelledAt(now);
+        p.setCancelledBy(actor.getUserId());
+        p.setCancelReason(reason.trim());
+        paymentRepository.save(p);
+        audit(orgId, "PAYMENT_CANCELLED",
+                "payment=" + p.getId() + " member=" + p.getMemberId()
+                        + " amount=" + p.getAmount() + " reason=" + reason.trim());
+        return Map.of("payment", p);
+    }
+
     /** Financial summary for dashboards — collected vs pending vs refunded. */
     @GetMapping("/payments/summary")
     public Map<String, Object> paymentSummary(@RequestHeader("X-Org-Id") String orgId) {
@@ -321,6 +364,7 @@ public class MemberLifecycleController {
         java.math.BigDecimal collected = java.math.BigDecimal.ZERO;
         java.math.BigDecimal pending = java.math.BigDecimal.ZERO;
         java.math.BigDecimal refunded = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal cancelled = java.math.BigDecimal.ZERO;
         java.math.BigDecimal historical = java.math.BigDecimal.ZERO;
         java.math.BigDecimal cash = java.math.BigDecimal.ZERO;
         java.math.BigDecimal qr = java.math.BigDecimal.ZERO;
@@ -343,12 +387,14 @@ public class MemberLifecycleController {
                 }
                 case "pending" -> pending = pending.add(p.getAmount());
                 case "refunded" -> refunded = refunded.add(p.getAmount());
+                case "cancelled" -> cancelled = cancelled.add(p.getAmount());
                 default -> { }
             }
         }
         out.put("collected", collected);
         out.put("pending", pending);
         out.put("refunded", refunded);
+        out.put("cancelled", cancelled);
         out.put("net", collected.subtract(refunded));
         out.put("historical_total", historical);
         out.put("by_method", Map.of("cash", cash, "qr", qr, "online", online));

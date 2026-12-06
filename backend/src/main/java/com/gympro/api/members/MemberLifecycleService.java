@@ -61,6 +61,21 @@ public class MemberLifecycleService {
                                   MembershipPlan plan, String paymentMethod,
                                   String transactionRef, String idempotencyKey,
                                   boolean activateNow, String startFrom) {
+        // Idempotent replay: an explicit key returns the original payment.
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            var prior = paymentRepository
+                    .findByOrganizationIdAndIdempotencyKey(orgId, idempotencyKey);
+            if (prior.isPresent()) return prior.get();
+        }
+        // Duplicate-submission guard: while an equivalent pending payment
+        // exists for this member+plan, return it instead of creating another.
+        // Only applies to pending (unverified) purchases — completed payments
+        // never block a legitimate renewal, upgrade or second transaction.
+        if (!activateNow && member.getId() != null && plan.getId() != null) {
+            var pending = paymentRepository.findPendingForMemberPlan(
+                    orgId, member.getId(), plan.getId());
+            if (!pending.isEmpty()) return pending.get(0);
+        }
         Instant now = Instant.now();
         BigDecimal payable = PlanPricing.payablePrice(plan, now);
 

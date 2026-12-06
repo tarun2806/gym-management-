@@ -26,6 +26,8 @@ const Members = () => {
   const [payMethod, setPayMethod] = useState("cash");
   const [payBusy, setPayBusy] = useState(false);
   const [payMsg, setPayMsg] = useState(null);
+  // Stable per (member, plan) attempt key — retries collapse server-side.
+  const [payNonce, setPayNonce] = useState(() => crypto.randomUUID());
   const [newMember, setNewMember] = useState({
     name: "",
     email: "",
@@ -285,13 +287,15 @@ const Members = () => {
     setPayBusy(true); setPayMsg(null);
     try {
       const res = await memberService.subscribe({ orgId }, selectedMember.id, {
-        plan_id: payPlanId, payment_method: payMethod
+        plan_id: payPlanId, payment_method: payMethod,
+        idempotency_key: `${selectedMember.id}:${payPlanId}:${payNonce}`
       });
       const activated = res?.activated;
       setPayMsg({ ok: true, text: activated
         ? "Payment recorded — membership activated."
         : "Payment recorded as pending — verify it under Payments to activate." });
       setPayPlanId("");
+      setPayNonce(crypto.randomUUID());
       openViewModal(selectedMember);
       fetchMembers();
     } catch (e) {

@@ -148,6 +148,9 @@ const paymentService = {
   verify: (scope, id, transactionRef) => api(`/api/payments/${id}/verify`, {
     method: "POST", scope: toScope(scope), body: { transaction_ref: transactionRef }
   }),
+  cancel: (scope, id, reason) => api(`/api/payments/${id}/cancel`, {
+    method: "POST", scope: toScope(scope), body: { reason }
+  }),
   summary: (scope) => api("/api/payments/summary", { scope: toScope(scope) })
 };
 const equipmentService = {

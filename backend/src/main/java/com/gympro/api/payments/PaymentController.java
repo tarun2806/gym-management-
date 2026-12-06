@@ -115,6 +115,16 @@ public class PaymentController {
             }
         }
 
+        // Duplicate-submission guard: a pending payment for the same
+        // member+plan is returned instead of creating another row. Applies
+        // only to pending records — completed payments never block new ones.
+        String planId = str(body, "plan_id");
+        if ("pending".equals(status) && memberId != null && !memberId.isBlank()
+                && planId != null && !planId.isBlank()) {
+            var dup = paymentRepository.findPendingForMemberPlan(orgId, memberId, planId);
+            if (!dup.isEmpty()) return dup.get(0);
+        }
+
         Payment p = new Payment();
         p.setId(UUID.randomUUID().toString());
         p.setOrganizationId(orgId);
@@ -129,7 +139,7 @@ public class PaymentController {
         p.setIdempotencyKey(idemKey);
         p.setRequestHash(requestHash);
         p.setNote(str(body, "note"));
-        p.setPlanId(str(body, "plan_id"));
+        p.setPlanId(planId);
         p.setPlanName(str(body, "plan_name"));
         p.setPeriodStart(date(body, "period_start"));
         p.setPeriodEnd(date(body, "period_end"));
