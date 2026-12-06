@@ -39,6 +39,7 @@ const Admin = () => {
   const [isEditUserModalOpen, setIsEditUserModalOpen] = useState(false);
   const [isViewUserModalOpen, setIsViewUserModalOpen] = useState(false);
   const [users, setUsers] = useState([]);
+  const [loadError, setLoadError] = useState(null);
   const [systemLogs, setSystemLogs] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [notification, setNotification] = useState(null);
@@ -141,8 +142,10 @@ const Admin = () => {
       setLoading(true);
       const rows = await api("/api/admin/users");
       setUsers(rows.map((r) => ({ id: String(r.id), ...r })));
+      setLoadError(null);
     } catch (error) {
       console.error("Sync failure:", error);
+      setLoadError(error?.status ? `Failed to load users (HTTP ${error.status}).` : "Failed to load users — check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -384,9 +387,12 @@ const Admin = () => {
     logout();
     navigate("/login");
   };
+  // Firebase-provisioned accounts (e.g. members who redeemed an invite) can
+  // have no username — fall back to email so list/search/render never crash.
+  const displayName = (u) => u?.username || u?.email || "Unknown user";
   const filteredUsers = users.filter((u) => {
-    const matchesSearch = u.username.toLowerCase().includes(searchTerm.toLowerCase()) || u.email?.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
+    const haystack = `${u.username || ""} ${u.email || ""}`.toLowerCase();
+    return !searchTerm || haystack.includes(searchTerm.toLowerCase());
   });
   const renderDashboard = () => {
     const admins = users.filter((u) => u.role === "org_owner" || u.role === "org_admin" || u.role === "owner" || u.role === "admin").length;
@@ -594,10 +600,10 @@ const Admin = () => {
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
                       <div className="h-12 w-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-900 font-bold text-lg shadow-sm border border-white">
-                        {u.username[0]}
+                        {displayName(u)[0]}
                       </div>
                       <div>
-                        <p className="font-bold text-slate-900 tracking-tight">{u.username}</p>
+                        <p className="font-bold text-slate-900 tracking-tight">{displayName(u)}</p>
                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1 mt-0.5">
                           <Mail className="h-3 w-3" /> {u.email || ""}
                         </p>
@@ -620,7 +626,7 @@ const Admin = () => {
                       <button
     onClick={() => {
       setSelectedUser(u);
-      setFormData({ username: u.username, email: u.email || "", password: "", role: u.role || "member" });
+      setFormData({ username: u.username || "", email: u.email || "", password: "", role: u.role || "member" });
       setIsEditUserModalOpen(true);
     }}
     className="p-2.5 bg-white text-slate-400 hover:text-emerald-600 rounded-lg shadow-sm border border-slate-100 transition-all active:scale-90"
@@ -811,6 +817,11 @@ const Admin = () => {
           <Button variant="outline" className="rounded-2xl px-6 h-14" onClick={handleLogout}>Logout</Button>
         </div>
 
+        {loadError && <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
+          <p className="text-sm font-semibold text-red-700">{loadError}</p>
+          <Button variant="outline" className="rounded-xl px-4 h-10 text-[10px] shrink-0" onClick={fetchUsers}>Retry</Button>
+        </div>}
+
         {activeTab === "dashboard" && renderDashboard()}
         {activeTab === "users" && renderUserManagement()}
         {activeTab === "invites" && renderInvitations()}
@@ -949,10 +960,10 @@ const Admin = () => {
             </button>
             <div className="flex items-center gap-6 mb-10">
               <div className="h-20 w-20 rounded-3xl bg-slate-900 text-white flex items-center justify-center text-3xl font-bold">
-                {selectedUser.username[0]}
+                {displayName(selectedUser)[0]}
               </div>
               <div>
-                <h3 className="page-title">{selectedUser.username}</h3>
+                <h3 className="page-title">{displayName(selectedUser)}</h3>
                 <span className={`px-4 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border mt-2 inline-block ${getRoleStyle(selectedUser.role || "member")}`}>
                   {selectedUser.role || "member"}
                 </span>

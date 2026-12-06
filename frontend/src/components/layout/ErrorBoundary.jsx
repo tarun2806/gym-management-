@@ -8,7 +8,16 @@ class ErrorBoundary extends Component {
     return { hasError: true, error };
   }
   componentDidCatch(error, errorInfo) {
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    // Diagnostic context for triage — route + error type + HTTP status only.
+    // Never log tokens, credentials, request bodies or component props.
+    const route = typeof window !== "undefined" ? window.location.hash || window.location.pathname : "";
+    console.error("ErrorBoundary caught an error:", {
+      route,
+      error: error?.name || "Error",
+      message: error?.message || "",
+      status: error?.status ?? null,
+      componentStack: errorInfo?.componentStack?.slice(0, 500) || ""
+    });
   }
   render() {
     if (this.state.hasError) {
