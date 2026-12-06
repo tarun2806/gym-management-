@@ -138,4 +138,32 @@ describe("MemberPortal error classification", () => {
     expect(screen.queryByText("Book a Class")).not.toBeInTheDocument();
     expect(screen.queryByText("Workout Plan")).not.toBeInTheDocument();
   });
+
+  it("lets a suspended member pick a payment method and records the purchase", async () => {
+    const { memberPortalService } = await import("../../../lib/services");
+    memberMock.mockResolvedValue({ name: "Asha", membership_type: "", status: "Suspended" });
+    memberPortalService.membership.mockResolvedValue({
+      account_status: "SUSPENDED", suspension_reason: "", expiry_date: "", membership_valid: false
+    });
+    memberPortalService.payments.mockResolvedValue({ items: [], total: 0 });
+    memberPortalService.purchase.mockResolvedValue({ payment_id: "pay1", status: "pending", amount: 1499 });
+    planService.catalog.mockResolvedValue([{
+      id: "p9", name: "Monthly Membership", price: 1499, currency: "INR",
+      offerActive: false, payablePrice: 1499, duration_value: 1, duration_unit: "month"
+    }]);
+    render(<MemberPortal />);
+    await waitFor(() => expect(screen.getByText("Monthly Membership")).toBeInTheDocument());
+
+    // Payment method selector defaults to UPI and is changeable.
+    const select = screen.getByLabelText(/pay via/i);
+    expect(select.value).toBe("upi");
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.change(select, { target: { value: "cash" } });
+    fireEvent.click(screen.getByRole("button", { name: /pay at front desk/i }));
+
+    await waitFor(() => expect(memberPortalService.purchase).toHaveBeenCalledWith(
+      expect.objectContaining({ plan_id: "p9", payment_method: "cash" })
+    ));
+    await waitFor(() => expect(screen.getByText(/payment request recorded/i)).toBeInTheDocument());
+  });
 });

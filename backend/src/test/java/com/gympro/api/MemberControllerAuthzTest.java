@@ -42,7 +42,7 @@ class MemberControllerAuthzTest {
         controller = new MemberController(memberRepo,
                 mock(MemberInvitationRepository.class),
                 new OrgContextService(mock(OrganizationMembershipRepository.class), mock(BranchRepository.class), mock(com.gympro.api.repository.OrganizationRepository.class), mock(com.gympro.api.repository.OrganizationSubscriptionRepository.class), mock(com.gympro.api.subscription.SubscriptionService.class)),
-                mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
+                mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class), mock(com.gympro.api.members.MemberLifecycleService.class));
     }
 
     @AfterEach

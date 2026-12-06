@@ -64,6 +64,7 @@ export default function MemberPortal() {
   const [plans, setPlans] = useState(null);
   const [membership, setMembership] = useState(null);
   const [buying, setBuying] = useState(null);
+  const [payMethod, setPayMethod] = useState("upi");
   const [bookingBusy, setBookingBusy] = useState(null);
   const [bookingMsg, setBookingMsg] = useState(null);
   const [error, setError] = useState(null);
@@ -150,8 +151,8 @@ export default function MemberPortal() {
     setBuying(planId);
     setBookingMsg(null);
     try {
-      const res = await memberPortalService.purchase({ plan_id: planId, payment_method: "upi" });
-      setBookingMsg({ ok: true, text: `Payment request recorded (₹${res.amount ?? ""}). Complete payment at the front desk — your membership activates once the gym verifies it.` });
+      const res = await memberPortalService.purchase({ plan_id: planId, payment_method: payMethod });
+      setBookingMsg({ ok: true, text: `Payment request recorded (${res.amount != null ? `₹${res.amount}` : ""}). Complete payment at the front desk — your membership activates once the gym verifies it.` });
       const pay = await memberPortalService.payments(0);
       setPayments(pay);
     } catch (e) {
@@ -194,7 +195,7 @@ export default function MemberPortal() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             <Field label="Name" value={member.name} />
             <Field label="Membership" value={member.membership_type} />
-            <Field label="Plan" value={member.plan_name} />
+            <Field label="Plan" value={member.plan_name || membership?.subscription?.plan_name} />
             <Field label="Status" value={membership?.account_status === "SUSPENDED" ? "Suspended" : member.status} />
             <Field label="Membership valid until" value={membership?.expiry_date || member.expiry_date} />
             <Field label="Start date" value={member.start_date} />
@@ -211,7 +212,21 @@ export default function MemberPortal() {
           </div>
 
           <Section title="Membership Plans">
-            {!plans ? <Empty text="Plans unavailable." /> : plans.length === 0 ? <Empty text="No plans published yet." /> : (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400" htmlFor="pay-method">Pay via</label>
+              <select
+                id="pay-method"
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700"
+              >
+                <option value="upi">UPI / QR</option>
+                <option value="cash">Cash</option>
+                <option value="other">Other</option>
+              </select>
+              <span className="text-[10px] font-semibold text-slate-400">A pending payment is recorded — the gym verifies it before your membership activates.</span>
+            </div>
+            {!plans ? <Empty text="Plans unavailable." /> : plans.length === 0 ? <Empty text="No plans published yet — ask the front desk to publish a plan, or pay at the desk directly." /> : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {plans.map((p) => {
                   const benefits = parseList(p.benefits).length ? parseList(p.benefits) : parseList(p.features);

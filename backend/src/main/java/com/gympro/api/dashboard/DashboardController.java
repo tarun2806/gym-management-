@@ -60,7 +60,7 @@ public class DashboardController {
         if (branch != null) {
             totalMembers = memberRepository.countByOrganizationIdAndBranchId(orgId, branch);
             activeMembers = memberRepository
-                    .findByOrganizationIdAndBranchIdAndStatus(orgId, branch, "Active").size();
+                    .countByOrganizationIdAndBranchIdAndAccountStatus(orgId, branch, "ACTIVE");
             trainers = trainerRepository.findByOrganizationIdAndBranchId(orgId, branch).size();
             classes = classRepository.findByOrganizationIdAndBranchId(orgId, branch).size();
             attendanceToday = attendanceRepository
@@ -70,7 +70,7 @@ public class DashboardController {
         } else {
             totalMembers = memberRepository.countByOrganizationId(orgId);
             activeMembers = memberRepository
-                    .findByOrganizationIdAndStatus(orgId, "Active").size();
+                    .countByOrganizationIdAndAccountStatus(orgId, "ACTIVE");
             trainers = trainerRepository.findByOrganizationId(orgId).size();
             classes = classRepository.findByOrganizationId(orgId).size();
             attendanceToday = attendanceRepository

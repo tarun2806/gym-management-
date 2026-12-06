@@ -41,6 +41,7 @@ public class MemberController {
     private final MemberSubscriptionRepository subscriptionRepository;
     private final MembershipPlanRepository planRepository;
     private final TrainerRepository trainerRepository;
+    private final MemberLifecycleService lifecycle;
 
     public MemberController(MemberRepository memberRepository,
                             MemberInvitationRepository inviteRepository,
@@ -48,7 +49,8 @@ public class MemberController {
                             EmailService emailService,
                             MemberSubscriptionRepository subscriptionRepository,
                             MembershipPlanRepository planRepository,
-                            TrainerRepository trainerRepository) {
+                            TrainerRepository trainerRepository,
+                            MemberLifecycleService lifecycle) {
         this.memberRepository = memberRepository;
         this.inviteRepository = inviteRepository;
         this.orgContext = orgContext;
@@ -56,6 +58,38 @@ public class MemberController {
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
         this.trainerRepository = trainerRepository;
+        this.lifecycle = lifecycle;
+    }
+
+    /**
+     * Maps a legacy {@code members.status} label onto the authoritative
+     * {@code account_status} vocabulary. Returns null for unrecognized labels —
+     * the account state is left untouched rather than guessed.
+     */
+    private static String mapAccountStatus(String legacyStatus) {
+        if (legacyStatus == null) return null;
+        return switch (legacyStatus.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "ACTIVE", "SUSPENDED", "PENDING", "INACTIVE" -> legacyStatus.trim().toUpperCase(java.util.Locale.ROOT);
+            default -> null;
+        };
+    }
+
+    /**
+     * Legacy status edits must never diverge from account_status. Suspension
+     * and reactivation go through the lifecycle service so the same guards
+     * apply as the Reconciliation workflow (reactivation requires a valid
+     * membership; suspension records reason/actor).
+     */
+    private void applyAccountStatus(Member member, String legacyStatus) {
+        String acct = mapAccountStatus(legacyStatus);
+        if (acct == null) return;
+        if ("SUSPENDED".equals(acct) && !"SUSPENDED".equals(member.getAccountStatus())) {
+            lifecycle.suspend(member, "Suspended via member profile", orgContext.principal().uid());
+        } else if ("ACTIVE".equals(acct) && "SUSPENDED".equals(member.getAccountStatus())) {
+            lifecycle.reactivate(member);
+        } else {
+            member.setAccountStatus(acct);
+        }
     }
 
     /** Referenced trainer/plan must belong to this org — members.trainer_id
@@ -114,8 +148,8 @@ public class MemberController {
         OrganizationMembership m = orgContext.requireOps(orgId);
         String branch = orgContext.readBranchScope(m);
         return branch != null
-                ? memberRepository.findByOrganizationIdAndBranchIdAndStatus(orgId, branch, "Active")
-                : memberRepository.findByOrganizationIdAndStatus(orgId, "Active");
+                ? memberRepository.findByOrganizationIdAndBranchIdAndAccountStatus(orgId, branch, "ACTIVE")
+                : memberRepository.findByOrganizationIdAndAccountStatus(orgId, "ACTIVE");
     }
 
     @GetMapping("/expiring")
@@ -150,6 +184,8 @@ public class MemberController {
         member.setPhone(str(body, "phone"));
         member.setMembershipType(str(body, "membership_type"));
         member.setStatus(strOr(body, "status", "Active"));
+        String acct = mapAccountStatus(member.getStatus());
+        if (acct != null) member.setAccountStatus(acct);
         requireOrgTrainer(orgId, str(body, "trainer_id"));
         requireSingleMemberPlan(requireOrgPlan(orgId, str(body, "plan_id")));
         member.setTrainerId(str(body, "trainer_id"));
@@ -200,7 +236,10 @@ public class MemberController {
         if (body.containsKey("name")) member.setName(str(body, "name"));
         if (body.containsKey("email")) member.setEmail(str(body, "email"));
         if (body.containsKey("phone")) member.setPhone(str(body, "phone"));
-        if (body.containsKey("status")) member.setStatus(str(body, "status"));
+        if (body.containsKey("status")) {
+            member.setStatus(str(body, "status"));
+            applyAccountStatus(member, member.getStatus());
+        }
         if (body.containsKey("membership_type")) member.setMembershipType(str(body, "membership_type"));
         if (body.containsKey("trainer_id")) {
             requireOrgTrainer(orgId, str(body, "trainer_id"));

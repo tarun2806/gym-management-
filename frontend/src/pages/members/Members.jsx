@@ -5,6 +5,7 @@ import { memberService, memberInviteService, trainerService, planService } from 
 import { api } from "../../lib/api";
 import { buildInviteLink } from "../../lib/inviteLink";
 import { inviteStatus, inviteFilterCounts, filterInvitations } from "../../lib/inviteStatus";
+import { accountStatus, statusLabel } from "../../lib/memberStatus";
 import { Button, SearchInput, Card, PageHeader, StatCard } from "../../components/ui";
 const Members = () => {
   const { currentOrganization, isLoading: orgLoading } = useOrganization();
@@ -301,7 +302,7 @@ const Members = () => {
   };
   const filteredMembers = members.filter((member) => {
     const matchesSearch = member.name.toLowerCase().includes(searchTerm.toLowerCase()) || member.email && member.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = selectedFilter === "all" || member.status.toLowerCase() === selectedFilter;
+    const matchesFilter = selectedFilter === "all" || accountStatus(member).toLowerCase() === selectedFilter;
     return matchesSearch && matchesFilter;
   });
   // The API is queried with group=current, so `invitations` already holds one
@@ -395,6 +396,8 @@ const Members = () => {
         return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
       case "inactive":
         return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
+      case "suspended":
+        return "bg-red-50 text-red-700 ring-1 ring-red-200";
       case "pending":
         return "bg-amber-100 text-amber-700 ring-1 ring-amber-200";
       default:
@@ -435,9 +438,9 @@ const Members = () => {
   }
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total" value={members.length} tone="slate" />
-        <StatCard label="Active" value={members.filter((m) => m.status === "Active").length} tone="emerald" />
-        <StatCard label="Premium" value={members.filter((m) => m.membership_type === "Premium").length} tone="indigo" />
-        <StatCard label="Pending" value={members.filter((m) => m.status === "Pending").length} tone="amber" />
+        <StatCard label="Active" value={members.filter((m) => accountStatus(m) === "ACTIVE").length} tone="emerald" />
+        <StatCard label="Suspended" value={members.filter((m) => accountStatus(m) === "SUSPENDED").length} tone="rose" />
+        <StatCard label="Pending" value={members.filter((m) => accountStatus(m) === "PENDING").length} tone="amber" />
       </div>
 
       <SearchInput
@@ -447,7 +450,7 @@ const Members = () => {
     filters={[
       { value: "all", label: "All Status" },
       { value: "active", label: "Active" },
-      { value: "inactive", label: "Inactive" },
+      { value: "suspended", label: "Suspended" },
       { value: "pending", label: "Pending" }
     ]}
     selectedFilter={selectedFilter}
@@ -510,7 +513,7 @@ const Members = () => {
                       <p className="text-sm font-bold text-slate-900">{inviteDisplayName(inv)}</p>
                       <p className="text-[10px] text-slate-400 mt-0.5">
                         {member?.email || inv.invite_email || inv.member_id || ""}
-                        {member?.status ? ` · Member: ${member.status}` : ""}
+                        {member?.status ? ` · Member: ${statusLabel(member)}` : ""}
                         {!inv.member_id && inv.invite_role && inv.invite_role !== "member" ? ` · ${inv.invite_role.replace("_", " ")}` : ""}
                         {historyCount > 0 ? ` · ${historyCount} prior ${historyCount === 1 ? "attempt" : "attempts"}` : ""}
                       </p>
@@ -582,9 +585,9 @@ const Members = () => {
                       </p>
                     </td>
                     <td className="px-6 py-4">
-                      <div className={`inline-flex items-center px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${getStatusColor(member.status)}`}>
-                        <div className={`h-1 w-1 rounded-full mr-1.5 ${member.status === "Active" ? "bg-emerald-500" : member.status === "Pending" ? "bg-amber-500" : "bg-red-500"}`} />
-                        {member.status}
+                      <div className={`inline-flex items-center px-2 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${getStatusColor(statusLabel(member))}`}>
+                        <div className={`h-1 w-1 rounded-full mr-1.5 ${accountStatus(member) === "ACTIVE" ? "bg-emerald-500" : accountStatus(member) === "PENDING" ? "bg-amber-500" : "bg-red-500"}`} />
+                        {statusLabel(member)}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -808,8 +811,8 @@ const Members = () => {
                   <h2 className="text-2xl font-bold text-slate-900">{selectedMember.name}</h2>
                   <p className="text-slate-500 font-bold mt-1 uppercase tracking-widest text-[10px]">{selectedMember.membership_type} Member</p>
                 </div>
-                <div className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${getStatusColor(selectedMember.status)}`}>
-                  {selectedMember.status}
+                <div className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest ${getStatusColor(statusLabel(selectedMember))}`}>
+                  {statusLabel(selectedMember)}
                 </div>
               </div>
 
@@ -898,7 +901,7 @@ const Members = () => {
               </div>
 
               <div className="mt-6 pt-6 border-t border-slate-50 flex gap-3">
-                {selectedMember.account_status === "SUSPENDED" || selectedMember.status === "Suspended" ? (
+                {accountStatus(selectedMember) === "SUSPENDED" ? (
                   <Button variant="outline" className="flex-1 rounded-xl py-3 text-sm h-10" onClick={() => handleReactivate(selectedMember)}>Reactivate Account</Button>
                 ) : (
                   <Button variant="outline" className="flex-1 rounded-xl py-3 text-sm h-10 text-amber-600 border-amber-200 hover:bg-amber-50" onClick={() => handleSuspend(selectedMember)}>Suspend Account</Button>

@@ -111,6 +111,7 @@ public class MemberSelfController {
             Map<String, Object> sub = new LinkedHashMap<>();
             sub.put("id", current.getId());
             sub.put("kind", current.getKind());
+            sub.put("plan_name", current.getPlanName() != null ? current.getPlanName() : "");
             sub.put("price", current.getPrice());
             sub.put("original_price", current.getOriginalPrice());
             sub.put("discount_amount", current.getDiscountAmount());

@@ -195,7 +195,7 @@ class CrossTenantReferenceTest {
         when(trainerRepo.findById("tr-foreign")).thenReturn(Optional.of(orgTrainer("org2")));
         var c = new MemberController(memberRepo, mock(MemberInvitationRepository.class), orgContext,
                 mock(EmailService.class), mock(MemberSubscriptionRepository.class),
-                planRepo, trainerRepo);
+                planRepo, trainerRepo, mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(400, statusOf(() -> c.create("org1",
                 Map.of("name", "Asha", "trainer_id", "tr-foreign"))));
         verify(memberRepo, never()).save(any());
@@ -207,7 +207,7 @@ class CrossTenantReferenceTest {
         when(planRepo.findById("pl-foreign")).thenReturn(Optional.of(orgPlan("org2")));
         var c = new MemberController(memberRepo, mock(MemberInvitationRepository.class), orgContext,
                 mock(EmailService.class), mock(MemberSubscriptionRepository.class),
-                planRepo, trainerRepo);
+                planRepo, trainerRepo, mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(400, statusOf(() -> c.create("org1",
                 Map.of("name", "Asha", "plan_id", "pl-foreign"))));
         verify(memberRepo, never()).save(any());
@@ -222,7 +222,7 @@ class CrossTenantReferenceTest {
         when(planRepo.findById("pl-foreign")).thenReturn(Optional.of(orgPlan("org2")));
         var c = new MemberController(memberRepo, mock(MemberInvitationRepository.class), orgContext,
                 mock(EmailService.class), mock(MemberSubscriptionRepository.class),
-                planRepo, trainerRepo);
+                planRepo, trainerRepo, mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(400, statusOf(() -> c.update("org1", "mem-1",
                 Map.of("plan_id", "pl-foreign"))));
         verify(memberRepo, never()).save(any());
@@ -268,7 +268,7 @@ class CrossTenantReferenceTest {
         when(memberRepo.save(any())).thenAnswer(i -> i.getArgument(0));
         var c = new MemberController(memberRepo, mock(MemberInvitationRepository.class), orgContext,
                 mock(EmailService.class), mock(MemberSubscriptionRepository.class),
-                planRepo, trainerRepo);
+                planRepo, trainerRepo, mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(200, statusOf(() -> c.create("org1",
                 Map.of("name", "Asha", "trainer_id", "tr-1", "plan_id", "pl-1"))));
     }

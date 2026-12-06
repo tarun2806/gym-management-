@@ -71,7 +71,7 @@ class MembershipPlanPricingTest {
         templateController = new PlanTemplateController(templateRepo, planRepo, orgContext);
         seedService = new MembershipPlanSeedService(planRepo);
         memberController = new MemberController(memberRepo, inviteRepo, orgContext,
-                mock(com.gympro.api.mail.EmailService.class), subRepo, planRepo, trainerRepo);
+                mock(com.gympro.api.mail.EmailService.class), subRepo, planRepo, trainerRepo, mock(com.gympro.api.members.MemberLifecycleService.class));
     }
 
     @AfterEach

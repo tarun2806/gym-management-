@@ -255,7 +255,7 @@ class ControllerBranchIsolationTest {
         login("org1", null, "member");
         // Org-wide member list (PII), payments and invoices must 403 for members.
         var members = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class), mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(403, statusOf(() -> members.list("org1", null, null)));
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
@@ -293,7 +293,7 @@ class ControllerBranchIsolationTest {
         var payments = new PaymentController(paymentRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> payments.list("org1", 0, 20)));
         var members = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class), mock(com.gympro.api.members.MemberLifecycleService.class));
         assertEquals(403, statusOf(() -> members.list("org1", null, null)));
         var attendance = new AttendanceController(attendanceRepo, memberRepo, orgContext);
         assertEquals(403, statusOf(() -> attendance.list("org1", null)));
@@ -319,7 +319,7 @@ class ControllerBranchIsolationTest {
     void memberUpdateOtherBranchDenied() {
         login("org1", "bA", "staff");
         var c = new MemberController(memberRepo,
-                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class));
+                mock(MemberInvitationRepository.class), orgContext, mock(EmailService.class), mock(MemberSubscriptionRepository.class), mock(MembershipPlanRepository.class), mock(TrainerRepository.class), mock(com.gympro.api.members.MemberLifecycleService.class));
         var m = new com.gympro.api.model.Member();
         m.setOrganizationId("org1"); m.setBranchId("bB");
         when(memberRepo.findById("m1")).thenReturn(java.util.Optional.of(m));

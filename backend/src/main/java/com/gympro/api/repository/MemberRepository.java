@@ -29,6 +29,13 @@ public interface MemberRepository extends JpaRepository<Member, String> {
     List<Member> findByOrganizationIdAndStatus(String organizationId, String status);
     List<Member> findByOrganizationIdAndBranchIdAndStatus(String organizationId, String branchId, String status);
 
+    // account_status is the authoritative access state — never filter on the
+    // legacy status column for active/suspended decisions.
+    List<Member> findByOrganizationIdAndAccountStatus(String organizationId, String accountStatus);
+    List<Member> findByOrganizationIdAndBranchIdAndAccountStatus(String organizationId, String branchId, String accountStatus);
+    long countByOrganizationIdAndAccountStatus(String organizationId, String accountStatus);
+    long countByOrganizationIdAndBranchIdAndAccountStatus(String organizationId, String branchId, String accountStatus);
+
     long countByOrganizationId(String organizationId);
 
     long countByOrganizationIdAndBranchId(String organizationId, String branchId);

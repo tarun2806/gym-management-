@@ -71,7 +71,7 @@ class DataIntegrityTest {
     private MemberController memberController() {
         return new MemberController(memberRepo, inviteRepo, orgContext,
                 mock(EmailService.class), memberSubRepo, planRepo,
-                mock(TrainerRepository.class));
+                mock(TrainerRepository.class), mock(com.gympro.api.members.MemberLifecycleService.class));
     }
 
     private OrgController orgController() {
